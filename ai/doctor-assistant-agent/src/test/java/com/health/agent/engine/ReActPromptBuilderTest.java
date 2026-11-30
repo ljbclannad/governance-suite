@@ -3,6 +3,9 @@ package com.health.agent.engine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import com.health.agent.dto.agent.AgentExecutionCommand;
+import com.health.agent.engine.subagent.AgentSubAgent;
+import com.health.agent.scene.doctor.tool.DoctorToolDefinitionRegistry;
+import com.health.agent.tool.ToolRegistry;
 import com.health.agent.dto.patient.MemorySnapshot;
 import com.health.agent.dto.patient.TaskType;
 import com.health.agent.scene.doctor.prompt.DoctorScenePromptTemplate;
@@ -29,6 +32,25 @@ class ReActPromptBuilderTest {
             "doctorScenePromptTemplate",
             new DoctorScenePromptTemplate());
         return builder;
+    }
+
+    @Test
+    void shouldRenderBuiltInBmiToolAcrossPromptEntrypoints() {
+        DoctorToolDefinitionRegistry definitions = new DoctorToolDefinitionRegistry();
+        ToolRegistry tools = new ToolRegistry(definitions);
+        tools.registerTools();
+        AgentSubAgent subAgent = new AgentSubAgent() {
+            public String name() { return "weight-analysis"; }
+            public String responsibility() { return "分析体重指标"; }
+        };
+
+        assertTrue(promptBuilder.buildSystemPrompt(tools.getAllTools()).contains("calculate_bmi"));
+        assertTrue(promptBuilder.buildSubAgentSystemPrompt(subAgent, tools.getAllTools()).contains("calculate_bmi"));
+        assertTrue(promptBuilder.buildSystemPromptFromCatalog(definitions.listToolDescriptors()).contains("calculate_bmi"));
+        RenderedPrompt rendered = promptBuilder.renderSubAgentSystemPromptFromCatalog(
+                subAgent, definitions.listToolDescriptors());
+        assertTrue(rendered.getContent().contains("calculate_bmi"));
+        assertEquals(ReActPromptBuilder.DEFAULT_PROMPT_VERSION, rendered.getDescriptor().getVersion());
     }
 
     @Test

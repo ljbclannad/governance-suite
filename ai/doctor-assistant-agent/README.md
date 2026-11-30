@@ -19,6 +19,8 @@
 - [`service.tool`](src/main/java/com/health/agent/service/tool) 提供具体工具调用的业务能力，包括患者资料查询、健康知识检索、体重停滞期识别、依从性分析和随访任务管理。例如，工具 `get_patient_profile` 通过 `PatientService.getProfile` 查询患者档案。
 - [`service.agent`](src/main/java/com/health/agent/service/agent) 负责患者任务编排、会话与上下文管理、审批恢复和审计。从 `PatientTaskAgentService` 可以跟踪一次患者任务，从 `AgentSessionWorkflowService` 可以查看审批与恢复流程。
 
+`calculate_bmi` 直接使用内置执行器计算 BMI，保留 `bmi`、`category`、状态更新和计算证据；不依赖已移除的 `McpBmiTool`、`BmiSkill` 扩展。提示词由场景模板或提示词注册表生成。
+
 ### 跟踪一次工具调用
 
 以读取患者档案为例。开启下文的模拟模式后，第一轮模型回复会选择 `get_patient_profile`。调试时可以沿着这条路径设置断点。

@@ -15,6 +15,8 @@ import com.health.agent.service.tool.WeightPlateauService;
 import com.health.agent.scene.doctor.tool.DoctorToolDefinitionRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -71,6 +73,24 @@ class ToolRegistryTest {
         ReflectionTestUtils.setField(toolRegistry, "weightPlateauService", weightPlateauService);
         ReflectionTestUtils.setField(toolRegistry, "adherenceAnalysisService", adherenceAnalysisService);
         toolRegistry.registerTools();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"70,175,22.9,正常", "60,200,15.0,偏瘦", "74,200,18.5,正常",
+            "96,200,24.0,超重", "112,200,28.0,肥胖"})
+    void shouldCalculateBmiLocallyAndPreserveStructuredOutput(
+            double weight, double height, double bmi, String category) throws Exception {
+        ToolExecutionOutput output = assertInstanceOf(ToolExecutionOutput.class,
+                toolRegistry.getTool("calculate_bmi").getExecutor()
+                        .execute(Map.of("weight", weight, "height", height)));
+
+        Map<String, Object> expected = Map.of("bmi", bmi, "category", category);
+        assertEquals(expected, output.getData());
+        assertEquals("已完成BMI计算", output.getSummary());
+        assertEquals(expected, output.getStateUpdates().get("bmi_assessment"));
+        assertEquals(1, output.getEvidence().size());
+        assertEquals("CALCULATION", output.getEvidence().get(0).getSource());
+        assertEquals(expected, output.getEvidence().get(0).getPayload());
     }
 
     @Test

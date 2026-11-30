@@ -297,12 +297,10 @@ public class ToolRegistry implements AgentToolCatalog {
     }
 
     private Object calculateBmi(Map<String, Object> input) {
-        Double weight = ((Number) input.get("weight")).doubleValue();
-        Double height = ((Number) input.get("height")).doubleValue();
-
-        double bmi = weight / Math.pow(height / 100, 2);
+        double weight = ((Number) input.get("weight")).doubleValue();
+        double height = ((Number) input.get("height")).doubleValue();
+        double bmi = weight / Math.pow(height / 100.0, 2);
         String category;
-
         if (bmi < 18.5) {
             category = "偏瘦";
         } else if (bmi < 24) {
@@ -312,20 +310,17 @@ public class ToolRegistry implements AgentToolCatalog {
         } else {
             category = "肥胖";
         }
-
-        Map<String, Object> data = Map.of("bmi", Math.round(bmi * 10) / 10.0, "category", category);
+        Map<String, Object> result = Map.of("bmi", Math.round(bmi * 10.0) / 10.0, "category", category);
         return ToolExecutionOutput.builder()
-            .data(data)
-            .summary("已完成BMI计算")
-            .stateUpdates(Map.of("bmi_assessment", data))
-            .evidence(List.of(
-                ToolEvidence.builder()
-                    .source("CALCULATION")
-                    .summary("已完成BMI计算")
-                    .payload(data)
-                    .build()
-            ))
-            .build();
+                .data(result)
+                .summary("已完成BMI计算")
+                .stateUpdates(Map.of("bmi_assessment", result))
+                .evidence(List.of(ToolEvidence.builder()
+                        .source("CALCULATION")
+                        .summary("已完成BMI计算")
+                        .payload(result)
+                        .build()))
+                .build();
     }
 
     private Object analyzeWeightTrend(Map<String, Object> input) {

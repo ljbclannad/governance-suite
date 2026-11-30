@@ -51,8 +51,7 @@ public class ReActPromptBuilder implements AgentPromptProvider {
 
     public String buildSubAgentSystemPrompt(AgentSubAgent subAgent, List<Tool> availableTools) {
         return doctorScenePromptTemplate.buildSubAgentSystemPrompt(
-                subAgent,
-                doctorScenePromptTemplate.fromTools(availableTools));
+                subAgent, doctorScenePromptTemplate.fromTools(availableTools));
     }
 
     @Override
@@ -83,17 +82,11 @@ public class ReActPromptBuilder implements AgentPromptProvider {
     }
 
     public String buildSystemPromptFromCatalog(List<ToolDescriptor> availableTools) {
-        if (promptRegistry != null) {
-            return promptRegistry.renderActive(
-                    DOCTOR_SCENE,
-                    DOCTOR_AGENT,
-                    PromptTemplateType.SYSTEM,
-                    PromptRenderRequest.builder()
-                            .variable("availableTools", availableTools)
-                            .build())
-                    .getContent();
-        }
-        return doctorScenePromptTemplate.buildSystemPrompt(availableTools);
+        String content = promptRegistry != null
+                ? promptRegistry.renderActive(DOCTOR_SCENE, DOCTOR_AGENT, PromptTemplateType.SYSTEM,
+                        PromptRenderRequest.builder().variable("availableTools", availableTools).build()).getContent()
+                : doctorScenePromptTemplate.buildSystemPrompt(availableTools);
+        return content;
     }
 
     private String formatToolDescriptors(List<ToolDescriptor> tools) {
