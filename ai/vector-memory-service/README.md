@@ -19,8 +19,10 @@
 
 对应入口见：
 
-- 监听器：[VectorMemoryMessageListener.java](src/main/java/com/lx/governance/vectormemory/listener/VectorMemoryMessageListener.java)
+- 异步提取及旧 MQ 兼容监听器：[VectorMemoryMessageListener.java](src/main/java/com/lx/governance/vectormemory/listener/VectorMemoryMessageListener.java)
 - 提取应用服务：[MemoryExtractionService.java](src/main/java/com/lx/governance/vectormemory/application/ingestion/MemoryExtractionService.java)
+- HTTP 查询入口：[MemoryQueryController.java](src/main/java/com/lx/governance/vectormemory/controller/MemoryQueryController.java)
+- 查询协议适配：[MemoryQueryService.java](src/main/java/com/lx/governance/vectormemory/application/retrieval/MemoryQueryService.java)
 - 检索应用服务：[MemoryRetrievalService.java](src/main/java/com/lx/governance/vectormemory/application/retrieval/MemoryRetrievalService.java)
 
 ## 当前分层
@@ -91,12 +93,15 @@ com.lx.governance.vectormemory
 链路：
 
 `ai-chat-service`
--> `vector.memory.request`
--> `VectorMemoryMessageListener`
+-> `POST /internal/memories/search`
+-> `MemoryQueryController`
+-> `MemoryQueryService`
 -> `MemoryRetrievalService`
 -> Redis / Milvus / MySQL Keyword
 -> 去重
 -> rerank
+
+HTTP 调用需要 `AI_CONTEXT_SERVICE_TOKEN`；接口、超时、失败语义和旧 MQ 迁移开关见[上下文查询说明](../ai-chat-service/README.md#上下文-http-查询与异步消息)。记忆提取继续通过 RabbitMQ 异步执行。
 
 当前检索策略：
 

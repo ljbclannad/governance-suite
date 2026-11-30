@@ -150,12 +150,12 @@ class AiChatServiceConcurrencyTest {
         ReflectionTestUtils.setField(aiChatService, "chatExecutor", executorService);
 
         when(userProfileClient.requestUserProfile(anyString()))
-                .thenReturn(CompletableFuture.completedFuture(new UserProfileDTO()));
+                .thenReturn(new UserProfileDTO());
         when(layeredMemoryOrchestrator.loadMemories(anyString(), anyString(), anyString(), any(), any(), anyBoolean(), anyInt()))
-                .thenReturn(CompletableFuture.completedFuture(LayeredMemories.builder()
+                .thenReturn(LayeredMemories.builder()
                         .shortTermMemories(Collections.emptyList())
                         .longTermMemories(Collections.emptyList())
-                        .build()));
+                        .build());
         when(chatRequestIdempotencyService.executeOrReplay(anyString(), any(), any()))
                 .thenAnswer(invocation -> invocation.<Supplier<CompletableFuture<ChatResponse>>>getArgument(2).get());
         when(degradationManager.isFeatureEnabled(anyString())).thenReturn(true);
@@ -252,7 +252,7 @@ class AiChatServiceConcurrencyTest {
         when(sessionContextService.getOrCreateContext(any(), any(), any(), any(), any(), any()))
                 .thenReturn(SessionContext.builder().conversationId("degraded-sync").userIntent(intent).build());
         when(userProfileClient.requestUserProfile(any()))
-                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("模拟画像服务不可用")));
+                .thenThrow(new RuntimeException("模拟画像服务不可用"));
         var generated = new ChatGenerationResult();
         generated.setAnswer("健康档案是健康信息记录。");
         generated.setConversationId("degraded-sync");
@@ -430,10 +430,10 @@ class AiChatServiceConcurrencyTest {
             return response;
         });
         when(layeredMemoryOrchestrator.loadMemories(eq("group-1"), eq("customer-1"), eq("那我这种情况晚饭怎么吃？"), any(), any(), eq(true), eq(5)))
-                .thenReturn(CompletableFuture.completedFuture(LayeredMemories.builder()
+                .thenReturn(LayeredMemories.builder()
                         .shortTermMemories(List.of("当前话题: 减重管理"))
                         .longTermMemories(Collections.emptyList())
-                        .build()));
+                        .build());
 
         ChatRequest request = new ChatRequest();
         request.setConversationId("conv-3");

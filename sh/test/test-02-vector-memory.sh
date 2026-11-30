@@ -1,4 +1,6 @@
 #!/bin/bash
+set -euo pipefail
+: "${AI_CONTEXT_SERVICE_TOKEN:?请先设置内部查询凭据 AI_CONTEXT_SERVICE_TOKEN}"
 
 echo "测试 2: 向量记忆服务"
 echo "====================="
@@ -42,81 +44,39 @@ PYEOF
 echo "✓ 记忆提取请求已发送（异步处理）"
 echo ""
 
-# 等待 10 秒让记忆提取完成
-echo "等待记忆提取完成..."
+# 给后台提取留出等待时间，不以此判定任务完成
+echo "等待后台记忆提取（不保证 10 秒内完成）..."
 sleep 10
 
-# 测试记忆检索
-echo "测试记忆检索..."
+# 测试记忆检索，提取仍走 MQ，查询改用 HTTP。
+echo "测试记忆 HTTP 检索..."
 python3 << 'PYEOF'
-import pika
 import json
-import uuid
-import time
+import os
 import sys
+import urllib.error
+import urllib.request
 
-connection = pika.BlockingConnection(pika.ConnectionParameters('localhost'))
-channel = connection.channel()
-
-correlation_id = str(uuid.uuid4())
-
-# 声明响应队列，绑定到 exchange
-response_queue_name = f'vector.memory.response.{correlation_id}'
-channel.queue_declare(queue=response_queue_name, exclusive=True, auto_delete=True)
-channel.queue_bind(
-    exchange='vector.memory.exchange',
-    queue=response_queue_name,
-    routing_key=f'vector.memory.response.{correlation_id}'
-)
-
-request = {
-    "correlationId": correlation_id,
-    "groupId": "test-group-001",
-    "customerId": "test-customer-001",
-    "query": "饮食建议",
-    "topK": 5,
-    "timestamp": int(time.time() * 1000)
+base = os.environ.get('VECTOR_MEMORY_SERVICE_BASE_URL', 'http://localhost:8102').rstrip('/')
+payload = {
+    'groupId': 'test-group-001',
+    'customerId': 'test-customer-001',
+    'query': '饮食建议',
+    'topK': 5,
 }
-
-channel.basic_publish(
-    exchange='vector.memory.exchange',
-    routing_key='vector.memory.request',
-    body=json.dumps(request),
-    properties=pika.BasicProperties(
-        content_type='application/json',
-        correlation_id=correlation_id
-    )
-)
-
-print(f"✓ 已发送记忆检索请求: {correlation_id}")
-
-response_received = False
-
-def on_response(ch, method, props, body):
-    global response_received
-    response = json.loads(body)
-    print(f"✓ 收到响应: success={response['success']}")
-    if response['success']:
-        print(f"  检索到 {len(response['data'])} 条记忆")
-        for i, memory in enumerate(response['data'][:3]):
-            print(f"  [{i+1}] {memory['content']} (相似度: {memory['similarity']:.3f})")
-    else:
-        print(f"  错误: {response.get('errorMessage', 'Unknown error')}")
-    response_received = True
-    ch.stop_consuming()
-
-channel.basic_consume(queue=response_queue_name, on_message_callback=on_response, auto_ack=True)
-
-# 设置12秒超时
-start_time = time.time()
-while not response_received and (time.time() - start_time) < 12:
-    connection.process_data_events(time_limit=1)
-
-if not response_received:
-    print("✗ 超时：12秒内未收到响应")
-    sys.exit(1)
-
-connection.close()
+request = urllib.request.Request(base + '/internal/memories/search',
+    data=json.dumps(payload).encode('utf-8'), headers={
+        'Content-Type': 'application/json',
+        'X-AI-Context-Token': os.environ['AI_CONTEXT_SERVICE_TOKEN'],
+        'X-Correlation-Id': 'synthetic-memory-query-test',
+    })
+try:
+    with urllib.request.urlopen(request, timeout=10) as response:
+        result = json.load(response)
+    if result.get('success') is not True or not isinstance(result.get('data'), list):
+        sys.exit('记忆查询未返回有效结果')
+    print('记忆 HTTP 查询成功，返回条数:', len(result['data']))
+    print('本脚本仅验证查询可用；空结果不能证明异步提取已完成')
+except (urllib.error.URLError, TimeoutError, ValueError) as error:
+    sys.exit('记忆 HTTP 查询失败: ' + str(error))
 PYEOF
-
-echo ""

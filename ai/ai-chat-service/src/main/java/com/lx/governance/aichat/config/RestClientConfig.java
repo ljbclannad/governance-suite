@@ -50,6 +50,29 @@ public class RestClientConfig {
                 .build();
     }
 
+    @Bean
+    public RestClient userProfileRestClient(
+            @Value("${ai-chat.profile.base-url:http://localhost:8101}") String baseUrl,
+            @Value("${service.timeout.user-profile:5000}") int timeout,
+            @Value("${ai-context.service-token:}") String token) {
+        return contextRestClient(baseUrl, timeout, token);
+    }
+
+    @Bean
+    public RestClient vectorMemoryRestClient(
+            @Value("${ai-chat.memory.base-url:http://localhost:8102}") String baseUrl,
+            @Value("${service.timeout.vector-memory:5000}") int timeout,
+            @Value("${ai-context.service-token:}") String token) {
+        return contextRestClient(baseUrl, timeout, token);
+    }
+
+    private RestClient contextRestClient(String baseUrl, int timeout, String token) {
+        return RestClient.builder().baseUrl(baseUrl)
+                .defaultHeader("X-AI-Context-Token", token)
+                .requestFactory(clientHttpRequestFactory(timeout))
+                .build();
+    }
+
     /**
      * Customize the prototype RestClient.Builder used by Spring AI's OpenAI client.
      */

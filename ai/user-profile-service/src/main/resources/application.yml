@@ -77,3 +77,8 @@ management:
 logging:
   level:
     com.lx.governance.profile: INFO
+
+# 内部上下文查询认证，三个服务使用相同的环境变量。
+ai-context:
+  service-token: ${AI_CONTEXT_SERVICE_TOKEN:}
+  legacy-mq-rpc-enabled: ${AI_CONTEXT_LEGACY_MQ_RPC_ENABLED:false}

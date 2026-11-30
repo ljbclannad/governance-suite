@@ -240,29 +240,8 @@ public class AiChatService {
         boolean visitorMode = isVisitorRequest(request);
         boolean skipProfileLoad = !policy.loadProfile(visitorMode, sessionContext);
 
-        // 先判断本轮是否值得拉取用户画像。
-        // casual_chat / fact_query / visitor 模式会直接跳过，避免把低价值请求打到画像服务。
-        CompletableFuture<UserProfileDTO> profileFuture;
-        if (skipProfileLoad) {
-            log.info("跳过用户画像加载 - conversationId: {}, intent: {}, visitorMode: {}, correlationId: {}",
-                    sessionId,
-                    sessionContext != null ? sessionContext.getUserIntent() : null,
-                    visitorMode,
-                    correlationId);
-            profileFuture = CompletableFuture.completedFuture(new UserProfileDTO());
-        } else {
-            long profileFetchStart = System.currentTimeMillis();
-            profileFuture = userProfileClient
-                    .requestUserProfile(request.getCustomerId())
-                    .whenComplete((profile, ex) -> {
-                        if (ex == null) {
-                            metrics.recordProfileFetch(() -> profile);
-                        }
-                        metrics.recordStageLatency(STAGE_PROFILE_FETCH, System.currentTimeMillis() - profileFetchStart);
-                    }).exceptionally(ex -> null);
-        }
-
-        return profileFuture.thenComposeAsync(profile -> {
+        return CompletableFuture.completedFuture((Void) null).thenComposeAsync(ignored -> {
+            UserProfileDTO profile = skipProfileLoad ? new UserProfileDTO() : fetchUserProfile(request.getCustomerId());
             // 如果画像诊断发现关键字段缺失，优先走追问补全链路，
             // 当前轮不会继续执行长期记忆检索或 Agent 分流。
             if (!skipProfileLoad) {
@@ -281,31 +260,41 @@ public class AiChatService {
             // 分层记忆加载会同时返回 short-term 和 long-term memories。
             // 其中长期记忆会通过 ai-chat-service -> vector-memory-service 的链路进行向量召回。
             long memoryRetrievalStart = System.currentTimeMillis();
-            CompletableFuture<LayeredMemories> memoriesFuture = plan.needsMemories()
-                    ? loadLayeredMemoriesAsync(request, sessionContext, profile, correlationId)
-                    : CompletableFuture.completedFuture(LayeredMemories.builder().build());
-            return memoriesFuture.thenComposeAsync(memories -> {
-                        metrics.recordStageLatency(STAGE_MEMORY_RETRIEVAL,
-                                System.currentTimeMillis() - memoryRetrievalStart);
-                        log.info("上下文获取完成 - customerId: {}, 短期记忆数: {}, 长期记忆数: {}, correlationId: {}",
-                                request.getCustomerId(),
-                                memories.getShortTermMemories().size(),
-                                memories.getLongTermMemories().size(),
-                                correlationId);
-                        return switch (plan.route()) {
-                            case KNOWLEDGE -> CompletableFuture.completedFuture(buildKnowledgeQaResponse(
-                                    request, sessionId, correlationId, startTime, plan.answer()));
-                            case PENDING -> pendingReview(request, sessionId, correlationId, startTime);
-                            case ERROR -> CompletableFuture.completedFuture(ChatResponse.error(ChatTurnPolicy.FAILURE_REPLY));
-                            case FALLBACK -> fallbackToDirectChat(plan.reason(), request, sessionContext,
-                                    sessionId, correlationId, startTime, profile, memories);
-                            case AGENT -> invokeAgentOrFallback(request, sessionContext, sessionId, correlationId,
-                                    startTime, plan.trigger(), profile, memories);
-                            case DIRECT -> CompletableFuture.completedFuture(processDirectChat(request, sessionContext,
-                                    sessionId, correlationId, startTime, profile, memories));
-                        };
-                    }, chatExecutor);
+            LayeredMemories memories = plan.needsMemories()
+                    ? loadLayeredMemories(request, sessionContext, profile, correlationId)
+                    : LayeredMemories.builder().build();
+            metrics.recordStageLatency(STAGE_MEMORY_RETRIEVAL,
+                    System.currentTimeMillis() - memoryRetrievalStart);
+            log.info("上下文获取完成 - customerId: {}, 短期记忆数: {}, 长期记忆数: {}, correlationId: {}",
+                    request.getCustomerId(),
+                    memories.getShortTermMemories().size(),
+                    memories.getLongTermMemories().size(),
+                    correlationId);
+            return switch (plan.route()) {
+                case KNOWLEDGE -> CompletableFuture.completedFuture(buildKnowledgeQaResponse(
+                        request, sessionId, correlationId, startTime, plan.answer()));
+                case PENDING -> pendingReview(request, sessionId, correlationId, startTime);
+                case ERROR -> CompletableFuture.completedFuture(ChatResponse.error(ChatTurnPolicy.FAILURE_REPLY));
+                case FALLBACK -> fallbackToDirectChat(plan.reason(), request, sessionContext,
+                        sessionId, correlationId, startTime, profile, memories);
+                case AGENT -> invokeAgentOrFallback(request, sessionContext, sessionId, correlationId,
+                        startTime, plan.trigger(), profile, memories);
+                case DIRECT -> CompletableFuture.completedFuture(processDirectChat(request, sessionContext,
+                        sessionId, correlationId, startTime, profile, memories));
+            };
         }, chatExecutor);
+    }
+
+    private UserProfileDTO fetchUserProfile(String customerId) {
+        long start = System.currentTimeMillis();
+        try {
+            return metrics.recordProfileFetch(() -> userProfileClient.requestUserProfile(customerId));
+        } catch (Exception ex) {
+            log.warn("获取用户画像失败，本轮跳过画像补全 - customerId: {}", customerId, ex);
+            return null;
+        } finally {
+            metrics.recordStageLatency(STAGE_PROFILE_FETCH, System.currentTimeMillis() - start);
+        }
     }
 
     private CompletableFuture<ChatResponse> pendingReview(ChatRequest request, String sessionId,
@@ -577,7 +566,7 @@ public class AiChatService {
         return ChatResponse.success(patientReply, sessionId, agentResponse.getPatientVisibleEvidence());
     }
 
-    private CompletableFuture<LayeredMemories> loadLayeredMemoriesAsync(
+    private LayeredMemories loadLayeredMemories(
             ChatRequest request,
             SessionContext sessionContext,
             UserProfileDTO profile,
@@ -590,18 +579,16 @@ public class AiChatService {
         // 1. short-term memories 如何从 SessionContext 提取
         // 2. long-term memories 是否值得检索
         // 3. 如果检索，则如何重写 query 并调用 vector-memory-service
-        return layeredMemoryOrchestrator.loadMemories(
+        LayeredMemories memories = layeredMemoryOrchestrator.loadMemories(
                 request.getGroupId(),
                 request.getCustomerId(),
                 request.getMessage(),
                 sessionContext,
                 profile,
                 memoryEnabled,
-                retrievalCount).whenComplete((memories, ex) -> {
-                    if (ex == null) {
-                        metrics.recordMemoryRetrieval(() -> memories.getLongTermMemories());
-                    }
-                });
+                retrievalCount);
+        metrics.recordMemoryRetrieval(() -> memories.getLongTermMemories());
+        return memories;
     }
 
     private ChatResponse buildChatResponse(

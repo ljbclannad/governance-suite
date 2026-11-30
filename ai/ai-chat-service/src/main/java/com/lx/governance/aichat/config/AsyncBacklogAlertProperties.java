@@ -16,7 +16,6 @@ public class AsyncBacklogAlertProperties {
     private long checkIntervalMs = 30000L;
     private long repeatAlertIntervalMs = 300000L;
     private QueueThresholds queueThresholds = new QueueThresholds();
-    private RpcThresholds rpcThresholds = new RpcThresholds();
 
     @Data
     public static class QueueThresholds {
@@ -24,9 +23,4 @@ public class AsyncBacklogAlertProperties {
         private int chatHistorySyncReadyThreshold = 100;
     }
 
-    @Data
-    public static class RpcThresholds {
-        private int userProfilePendingThreshold = 50;
-        private int vectorMemoryPendingThreshold = 50;
-    }
 }

@@ -9,7 +9,7 @@ public class MemoryRequestMessage {
     /**
      * ai-chat-service 发送给 vector-memory-service 的记忆检索请求消息。
      *
-     * <p>这是一份 RabbitMQ RPC 风格载荷，用于把当前租户、用户、查询语句和
+     * <p>这是一份上下文 HTTP 查询载荷，用于把当前租户、用户、查询语句和
      * 检索治理条件一起传给记忆服务，并用 correlationId 关联异步响应。</p>
      */
     private String correlationId;

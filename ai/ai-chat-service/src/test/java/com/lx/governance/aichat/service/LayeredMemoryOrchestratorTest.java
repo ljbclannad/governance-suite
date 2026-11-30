@@ -15,7 +15,6 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,7 +82,7 @@ class LayeredMemoryOrchestratorTest {
                 context,
                 new UserProfileDTO(),
                 true,
-                5).get();
+                5);
 
         assertEquals(3, memories.getShortTermMemories().size());
         assertTrue(memories.getLongTermMemories().isEmpty());
@@ -111,7 +110,7 @@ class LayeredMemoryOrchestratorTest {
                                 return memory;
                             })
                             .toList();
-                    return CompletableFuture.completedFuture(matches);
+                    return matches;
                 });
 
         ContextBudgetProperties rulesOnly = new ContextBudgetProperties();
@@ -160,7 +159,7 @@ class LayeredMemoryOrchestratorTest {
                     .recentSummaries(List.of(MessageSummary.builder().userMessage("近两周体重没有变化").build()))
                     .build();
             return testedOrchestrator.loadMemories("group-1", "customer-1", testCase.message(), context,
-                            new UserProfileDTO(), true, 5).join().getLongTermMemories().stream()
+                            new UserProfileDTO(), true, 5).getLongTermMemories().stream()
                     .anyMatch(memory -> testCase.expectedEvidence().equals(memory.getContent()));
         }).toList();
     }
@@ -188,7 +187,7 @@ class LayeredMemoryOrchestratorTest {
                         .suggestedRecentDays(30)
                         .build());
         when(memoryService.retrieveMemories(eq("group-1"), eq("customer-1"), any(StructuredMemoryQuery.class)))
-                .thenReturn(CompletableFuture.completedFuture(List.of(longTerm)));
+                .thenReturn(List.of(longTerm));
 
         LayeredMemories memories = orchestrator.loadMemories(
                 "group-1",
@@ -197,7 +196,7 @@ class LayeredMemoryOrchestratorTest {
                 context,
                 new UserProfileDTO(),
                 true,
-                5).get();
+                5);
 
         assertEquals(3, memories.getShortTermMemories().size());
         assertEquals(1, memories.getLongTermMemories().size());
@@ -230,7 +229,7 @@ class LayeredMemoryOrchestratorTest {
                         .suggestedRecentDays(120)
                         .build());
         when(memoryService.retrieveMemories(eq("group-1"), eq("customer-1"), any(StructuredMemoryQuery.class)))
-                .thenReturn(CompletableFuture.completedFuture(List.of(longTerm)));
+                .thenReturn(List.of(longTerm));
 
         LayeredMemories memories = orchestrator.loadMemories(
                 "group-1",
@@ -239,7 +238,7 @@ class LayeredMemoryOrchestratorTest {
                 context,
                 new UserProfileDTO(),
                 true,
-                5).get();
+                5);
 
         assertEquals(1, memories.getLongTermMemories().size());
         verify(memoryService).retrieveMemories(eq("group-1"), eq("customer-1"),
@@ -267,7 +266,7 @@ class LayeredMemoryOrchestratorTest {
                         .contextDependent(true)
                         .build());
         when(memoryService.retrieveMemories(eq("group-1"), eq("customer-1"), any(StructuredMemoryQuery.class)))
-                .thenReturn(CompletableFuture.completedFuture(List.of(longTerm)));
+                .thenReturn(List.of(longTerm));
 
         LayeredMemories memories = orchestrator.loadMemories(
                 "group-1",
@@ -276,7 +275,7 @@ class LayeredMemoryOrchestratorTest {
                 context,
                 new UserProfileDTO(),
                 true,
-                5).get();
+                5);
 
         assertEquals(1, memories.getLongTermMemories().size());
         verify(memoryService).retrieveMemories(eq("group-1"), eq("customer-1"),
@@ -318,7 +317,7 @@ class LayeredMemoryOrchestratorTest {
                         .suggestedMemoryTypes(new java.util.LinkedHashSet<>(List.of("DIET")))
                         .build());
         when(memoryService.retrieveMemories(eq("group-1"), eq("customer-1"), any(StructuredMemoryQuery.class)))
-                .thenReturn(CompletableFuture.completedFuture(List.of(keywordHigherSimilarity, preferredSecond, preferredHigh)));
+                .thenReturn(List.of(keywordHigherSimilarity, preferredSecond, preferredHigh));
 
         LayeredMemories memories = orchestrator.loadMemories(
                 "group-1",
@@ -327,7 +326,7 @@ class LayeredMemoryOrchestratorTest {
                 context,
                 new UserProfileDTO(),
                 true,
-                5).get();
+                5);
 
         assertEquals(2, memories.getLongTermMemories().size());
         assertEquals("DIET", memories.getLongTermMemories().get(0).getSource());

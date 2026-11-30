@@ -198,3 +198,8 @@ memory:
 milvus:
   # 默认保留已有 collection 和 index，避免每次启动都删库重建并触发首次建索引告警。
   reset-collections-on-startup: false
+
+# 内部上下文查询认证，三个服务使用相同的环境变量。
+ai-context:
+  service-token: ${AI_CONTEXT_SERVICE_TOKEN:}
+  legacy-mq-rpc-enabled: ${AI_CONTEXT_LEGACY_MQ_RPC_ENABLED:false}

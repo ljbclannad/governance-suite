@@ -9,6 +9,7 @@ import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
@@ -27,11 +28,13 @@ public class RabbitMQConfig {
     public static final String DLX_QUEUE = "dlx.queue";
 
     @Bean
+    @ConditionalOnProperty(name = "ai-context.legacy-mq-rpc-enabled", havingValue = "true")
     public DirectExchange vectorMemoryExchange() {
         return new DirectExchange(VECTOR_MEMORY_EXCHANGE, true, false);
     }
 
     @Bean
+    @ConditionalOnProperty(name = "ai-context.legacy-mq-rpc-enabled", havingValue = "true")
     public Queue vectorMemoryRequestQueue() {
         return QueueBuilder.durable(VECTOR_MEMORY_REQUEST_QUEUE)
             .withArgument("x-dead-letter-exchange", DLX_EXCHANGE)
@@ -40,6 +43,7 @@ public class RabbitMQConfig {
     }
 
     @Bean
+    @ConditionalOnProperty(name = "ai-context.legacy-mq-rpc-enabled", havingValue = "true")
     public Binding vectorMemoryRequestBinding() {
         return BindingBuilder
             .bind(vectorMemoryRequestQueue())

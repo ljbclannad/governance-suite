@@ -17,13 +17,11 @@ public class AsyncBacklogAlertConfigChangeListener {
     @EventListener
     public void onRefresh(RefreshScopeRefreshedEvent event) {
         log.info(
-                "异步 backlog 告警配置已刷新: enabled={}, checkIntervalMs={}, repeatAlertIntervalMs={}, memoryExtractionThreshold={}, chatHistoryThreshold={}, userProfilePendingThreshold={}, vectorMemoryPendingThreshold={}",
+                "异步 backlog 告警配置已刷新: enabled={}, checkIntervalMs={}, repeatAlertIntervalMs={}, memoryExtractionThreshold={}, chatHistoryThreshold={}",
                 properties.isEnabled(),
                 properties.getCheckIntervalMs(),
                 properties.getRepeatAlertIntervalMs(),
                 properties.getQueueThresholds().getMemoryExtractionReadyThreshold(),
-                properties.getQueueThresholds().getChatHistorySyncReadyThreshold(),
-                properties.getRpcThresholds().getUserProfilePendingThreshold(),
-                properties.getRpcThresholds().getVectorMemoryPendingThreshold());
+                properties.getQueueThresholds().getChatHistorySyncReadyThreshold());
     }
 }

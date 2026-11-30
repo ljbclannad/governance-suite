@@ -391,7 +391,7 @@ public class AiChatStreamService {
             return new UserProfileDTO();
         }
         try {
-            return userProfileClient.requestUserProfile(customerId).join();
+            return userProfileClient.requestUserProfile(customerId);
         } catch (Exception e) {
             log.warn("获取用户画像失败，本轮跳过画像补全 - customerId: {}", customerId, e);
             return null;
@@ -413,7 +413,7 @@ public class AiChatStreamService {
                     userProfile,
                     count > 0,
                     count
-            ).join();
+            );
         } catch (Exception e) {
             log.error("记忆检索失败 - correlationId: {}", correlationId, e);
             return LayeredMemories.builder().build();

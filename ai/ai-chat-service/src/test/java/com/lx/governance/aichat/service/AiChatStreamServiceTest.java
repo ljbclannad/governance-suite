@@ -143,7 +143,7 @@ class AiChatStreamServiceTest {
         when(sessionContextService.getOrCreateContext(any(), any(), any(), any(), any(), any()))
                 .thenReturn(SessionContext.builder().conversationId("c").build());
         when(layeredMemoryOrchestrator.loadMemories(any(), any(), any(), any(), any(), eq(false), eq(0)))
-                .thenReturn(CompletableFuture.completedFuture(LayeredMemories.builder().build()));
+                .thenReturn(LayeredMemories.builder().build());
         when(deepSeekClient.chatStream(any(), any(), any(), any(LayeredMemories.class)))
                 .thenReturn(Flux.just(StreamEvent.start("c"), StreamEvent.content("回复"),
                         StreamEvent.done("c", new StreamEvent.TokenUsage(10, 5, 15))));
@@ -255,7 +255,7 @@ class AiChatStreamServiceTest {
         when(sessionContextService.getOrCreateContext(any(), any(), any(), any(), any(), any()))
                 .thenReturn(SessionContext.builder().conversationId("conversation").build());
         when(layeredMemoryOrchestrator.loadMemories(any(), any(), any(), any(), any(), eq(false), eq(0)))
-                .thenReturn(CompletableFuture.completedFuture(LayeredMemories.builder().build()));
+                .thenReturn(LayeredMemories.builder().build());
         when(deepSeekClient.chatStream(any(), any(), any(), org.mockito.ArgumentMatchers.<LayeredMemories>any()))
                 .thenReturn(Flux.just(StreamEvent.start("conversation"), StreamEvent.content("测试回复"),
                         StreamEvent.done("conversation", new StreamEvent.TokenUsage(120, 45, 165))));
@@ -424,12 +424,12 @@ class AiChatStreamServiceTest {
         when(sessionContextService.getOrCreateContext(anyString(), anyString(), anyString(), anyString(), any(), any()))
                 .thenReturn(sessionContext);
         when(userProfileClient.requestUserProfile("customer-1"))
-                .thenReturn(CompletableFuture.completedFuture(new UserProfileDTO()));
+                .thenReturn(new UserProfileDTO());
         when(layeredMemoryOrchestrator.loadMemories(eq("group-1"), eq("customer-1"), eq("那我这种情况晚饭怎么吃？"), any(), any(), eq(true), eq(5)))
-                .thenReturn(CompletableFuture.completedFuture(LayeredMemories.builder()
+                .thenReturn(LayeredMemories.builder()
                         .shortTermMemories(List.of("当前话题: 减重管理"))
                         .longTermMemories(List.of(new MemoryItemDTO()))
-                        .build()));
+                        .build());
         when(deepSeekClient.chatStream(any(), any(), any(),
                 org.mockito.ArgumentMatchers.<LayeredMemories>any()))
                 .thenReturn(Flux.just(
@@ -461,11 +461,9 @@ class AiChatStreamServiceTest {
 
         when(sessionContextService.getOrCreateContext(anyString(), anyString(), anyString(), anyString(), any(), any()))
                 .thenReturn(sessionContext);
-        CompletableFuture<UserProfileDTO> failed = new CompletableFuture<>();
-        failed.completeExceptionally(new RuntimeException("profile fetch failed"));
-        when(userProfileClient.requestUserProfile("customer-2")).thenReturn(failed);
+        when(userProfileClient.requestUserProfile("customer-2")).thenThrow(new RuntimeException("模拟画像服务不可用"));
         when(layeredMemoryOrchestrator.loadMemories(eq("group-2"), eq("customer-2"), eq("最近睡不好怎么办"), any(), any(), eq(true), eq(5)))
-                .thenReturn(CompletableFuture.completedFuture(LayeredMemories.builder().build()));
+                .thenReturn(LayeredMemories.builder().build());
         when(deepSeekClient.chatStream(any(), any(), any(),
                 org.mockito.ArgumentMatchers.<LayeredMemories>any()))
                 .thenReturn(Flux.just(
@@ -496,9 +494,9 @@ class AiChatStreamServiceTest {
         when(sessionContextService.getOrCreateContext(any(), any(), any(), any(), any(), any()))
                 .thenReturn(SessionContext.builder().conversationId("degraded-stream").userIntent(intent).build());
         when(userProfileClient.requestUserProfile(any()))
-                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("模拟画像服务不可用")));
+                .thenThrow(new RuntimeException("模拟画像服务不可用"));
         when(layeredMemoryOrchestrator.loadMemories(any(), any(), any(), any(), any(), eq(true), eq(5)))
-                .thenReturn(CompletableFuture.completedFuture(LayeredMemories.builder().build()));
+                .thenReturn(LayeredMemories.builder().build());
         when(deepSeekClient.chatStream(any(), any(), any(), any(LayeredMemories.class)))
                 .thenReturn(Flux.just(StreamEvent.start("degraded-stream"), StreamEvent.content("健康档案是健康信息记录。"),
                         StreamEvent.done("degraded-stream", null)));
@@ -540,9 +538,9 @@ class AiChatStreamServiceTest {
         when(agentDispatchPolicy.evaluate(any(), any(), any()))
                 .thenReturn(new AgentDispatchPolicy.Decision(true, "gray_enabled"));
         when(userProfileClient.requestUserProfile("customer-1"))
-                .thenReturn(CompletableFuture.completedFuture(new UserProfileDTO()));
+                .thenReturn(new UserProfileDTO());
         when(layeredMemoryOrchestrator.loadMemories(eq("group-1"), eq("customer-1"), eq("请帮我分析最近一周血糖变化"), any(), any(), eq(true), eq(5)))
-                .thenReturn(CompletableFuture.completedFuture(LayeredMemories.builder().build()));
+                .thenReturn(LayeredMemories.builder().build());
         when(doctorAssistantTaskRequestFactory.buildPatientDialogRequest(any(), any(), any(), any(), any(), anyString()))
                 .thenReturn(DoctorAssistantTaskRequest.builder()
                         .taskType(TaskType.PATIENT_FOLLOW_UP_ANALYSIS)

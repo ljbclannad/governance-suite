@@ -24,11 +24,13 @@ public class RabbitMQConfig {
     public static final String DLX_QUEUE = "dlx.queue";
 
     @Bean
+    @ConditionalOnProperty(name = "ai-context.legacy-mq-rpc-enabled", havingValue = "true")
     public DirectExchange userProfileExchange() {
         return new DirectExchange(USER_PROFILE_EXCHANGE, true, false);
     }
 
     @Bean
+    @ConditionalOnProperty(name = "ai-context.legacy-mq-rpc-enabled", havingValue = "true")
     public Queue userProfileRequestQueue() {
         return QueueBuilder.durable(USER_PROFILE_REQUEST_QUEUE)
             .withArgument("x-dead-letter-exchange", DLX_EXCHANGE)
@@ -37,6 +39,7 @@ public class RabbitMQConfig {
     }
 
     @Bean
+    @ConditionalOnProperty(name = "ai-context.legacy-mq-rpc-enabled", havingValue = "true")
     public Binding userProfileRequestBinding() {
         return BindingBuilder
             .bind(userProfileRequestQueue())

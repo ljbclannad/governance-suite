@@ -5,7 +5,6 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 
 import org.springframework.stereotype.Service;
 
@@ -33,7 +32,7 @@ public class LayeredMemoryOrchestrator {
     private final MemorySelfQueryPlanner memorySelfQueryPlanner;
     private final PromptBudgetPolicy promptBudgetPolicy;
 
-    public CompletableFuture<LayeredMemories> loadMemories(
+    public LayeredMemories loadMemories(
             String groupId,
             String customerId,
             String message,
@@ -45,10 +44,10 @@ public class LayeredMemoryOrchestrator {
         List<String> shortTermMemories = extractShortTermMemories(sessionContext);
 
         if (!memoryEnabled || retrievalCount == 0) {
-            return CompletableFuture.completedFuture(LayeredMemories.builder()
+            return LayeredMemories.builder()
                     .shortTermMemories(shortTermMemories)
                     .longTermMemories(List.of())
-                    .build());
+                    .build();
         }
 
         String complexity = sessionContext != null ? sessionContext.getComplexity() : null;
@@ -57,10 +56,10 @@ public class LayeredMemoryOrchestrator {
                 || retrievalQueryRewriteService.isContextDependentFollowUp(message, sessionContext));
 
         if (!shouldRetrieve) {
-            return CompletableFuture.completedFuture(LayeredMemories.builder()
+            return LayeredMemories.builder()
                     .shortTermMemories(shortTermMemories)
                     .longTermMemories(List.of())
-                    .build());
+                    .build();
         }
 
         RetrievalQuery retrievalQuery = retrievalQueryRewriteService
@@ -87,14 +86,14 @@ public class LayeredMemoryOrchestrator {
                 structuredQuery.getFilter().getMinConfidence(),
                 structuredQuery.getFilter().getVerifiedOnly());
 
-        return memoryService.retrieveMemories(
-                        groupId,
-                        customerId,
-                        structuredQuery.toBuilder().semanticQuery(retrievalText).build())
-                .thenApply(longTermMemories -> LayeredMemories.builder()
-                        .shortTermMemories(shortTermMemories)
-                        .longTermMemories(trimLongTermMemories(longTermMemories, sessionContext, structuredQuery, retrievalCount))
-                        .build());
+        List<MemoryItemDTO> longTermMemories = memoryService.retrieveMemories(
+                groupId,
+                customerId,
+                structuredQuery.toBuilder().semanticQuery(retrievalText).build());
+        return LayeredMemories.builder()
+                .shortTermMemories(shortTermMemories)
+                .longTermMemories(trimLongTermMemories(longTermMemories, sessionContext, structuredQuery, retrievalCount))
+                .build();
     }
 
     private IntentMemoryFilterStrategy.MemoryFilterDecision mergeFilterDecision(

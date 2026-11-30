@@ -11,7 +11,6 @@ import org.mockito.MockitoAnnotations;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -55,11 +54,10 @@ class MemoryServiceTest {
         }
 
         when(vectorMemoryClient.requestMemories(anyString(), anyString(), anyString(), anyInt(), any(), any(), any(), any(), any()))
-                .thenReturn(CompletableFuture.completedFuture(mockMemories));
+                .thenReturn(mockMemories);
 
         // 执行测试
-        List<MemoryItemDTO> result = memoryService.retrieveMemories("group1", "customer1", "test query")
-                .get();
+        List<MemoryItemDTO> result = memoryService.retrieveMemories("group1", "customer1", "test query");
 
         // 验证结果
         assertNotNull(result);
@@ -88,11 +86,10 @@ class MemoryServiceTest {
         }
 
         when(vectorMemoryClient.requestMemories(anyString(), anyString(), anyString(), anyInt(), any(), any(), any(), any(), any()))
-                .thenReturn(CompletableFuture.completedFuture(mockMemories));
+                .thenReturn(mockMemories);
 
         // 执行测试
-        List<MemoryItemDTO> result = memoryService.retrieveMemories("group1", "customer1", "query")
-                .get();
+        List<MemoryItemDTO> result = memoryService.retrieveMemories("group1", "customer1", "query");
 
         // 验证结果 - 只有 0.7, 0.8, 0.9 三条
         assertEquals(3, result.size());
@@ -123,11 +120,10 @@ class MemoryServiceTest {
         mockMemories.add(memory3);
 
         when(vectorMemoryClient.requestMemories(anyString(), anyString(), anyString(), anyInt(), any(), any(), any(), any(), any()))
-                .thenReturn(CompletableFuture.completedFuture(mockMemories));
+                .thenReturn(mockMemories);
 
         // 执行测试
-        List<MemoryItemDTO> result = memoryService.retrieveMemories("group1", "customer1", "query")
-                .get();
+        List<MemoryItemDTO> result = memoryService.retrieveMemories("group1", "customer1", "query");
 
         // 验证结果 - 重复的应该被去除，保留相似度高的
         assertEquals(2, result.size());
@@ -138,10 +134,9 @@ class MemoryServiceTest {
     @Test
     void testRetrieveMemories_emptyResult() throws Exception {
         when(vectorMemoryClient.requestMemories(anyString(), anyString(), anyString(), anyInt(), any(), any(), any(), any(), any()))
-                .thenReturn(CompletableFuture.completedFuture(new ArrayList<>()));
+                .thenReturn(new ArrayList<>());
 
-        List<MemoryItemDTO> result = memoryService.retrieveMemories("group1", "customer1", "query")
-                .get();
+        List<MemoryItemDTO> result = memoryService.retrieveMemories("group1", "customer1", "query");
 
         assertNotNull(result);
         assertTrue(result.isEmpty());
@@ -150,10 +145,9 @@ class MemoryServiceTest {
     @Test
     void testRetrieveMemories_clientError() throws Exception {
         when(vectorMemoryClient.requestMemories(anyString(), anyString(), anyString(), anyInt(), any(), any(), any(), any(), any()))
-                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("Client error")));
+                .thenThrow(new RuntimeException("Client error"));
 
-        List<MemoryItemDTO> result = memoryService.retrieveMemories("group1", "customer1", "query")
-                .get();
+        List<MemoryItemDTO> result = memoryService.retrieveMemories("group1", "customer1", "query");
 
         // 应该返回空列表而不是抛出异常
         assertNotNull(result);
@@ -175,10 +169,9 @@ class MemoryServiceTest {
         }
 
         when(vectorMemoryClient.requestMemories(anyString(), anyString(), anyString(), anyInt(), any(), any(), any(), any(), any()))
-                .thenReturn(CompletableFuture.completedFuture(mockMemories));
+                .thenReturn(mockMemories);
 
-        List<MemoryItemDTO> result = memoryService.retrieveMemories("group1", "customer1", "query")
-                .get();
+        List<MemoryItemDTO> result = memoryService.retrieveMemories("group1", "customer1", "query");
 
         // 不去重，应该保留所有记忆
         assertEquals(3, result.size());

@@ -1,8 +1,6 @@
 package com.lx.governance.aichat.config;
 
 import org.springframework.amqp.core.DirectExchange;
-import org.springframework.amqp.core.AnonymousQueue;
-import org.springframework.amqp.core.Base64UrlNamingStrategy;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
@@ -12,45 +10,15 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * RabbitMQ configuration for AI Chat Service.
- * Configures exchanges for user profile, vector memory, and memory extraction.
+ * 聊天服务异步后处理 RabbitMQ 配置，查询使用 HTTP。
  */
 @Configuration
 public class RabbitMQConfig {
-
-    // Exchange names
-    public static final String USER_PROFILE_EXCHANGE = "user.profile.exchange";
-    public static final String VECTOR_MEMORY_EXCHANGE = "vector.memory.exchange";
-    public static final String MEMORY_EXTRACTION_EXCHANGE = "memory.extraction.exchange";
 
     // 对话历史同步队列
     public static final String CHAT_HISTORY_SYNC_QUEUE = "chat.history.sync.queue";
     public static final String CHAT_HISTORY_SYNC_EXCHANGE = "chat.history.sync.exchange";
     public static final String CHAT_HISTORY_SYNC_ROUTING_KEY = "chat.history.sync";
-
-    /**
-     * User profile exchange for publishing user profile updates.
-     */
-    @Bean
-    public DirectExchange userProfileExchange() {
-        return new DirectExchange(USER_PROFILE_EXCHANGE, true, false);
-    }
-
-    /**
-     * Vector memory exchange for publishing memory storage requests.
-     */
-    @Bean
-    public DirectExchange vectorMemoryExchange() {
-        return new DirectExchange(VECTOR_MEMORY_EXCHANGE, true, false);
-    }
-
-    /**
-     * Memory extraction exchange for publishing memory extraction tasks.
-     */
-    @Bean
-    public DirectExchange memoryExtractionExchange() {
-        return new DirectExchange(MEMORY_EXTRACTION_EXCHANGE, true, false);
-    }
 
     /**
      * JSON message converter for RabbitMQ messages.
@@ -61,7 +29,7 @@ public class RabbitMQConfig {
     }
 
     /**
-     * RabbitTemplate with reply support for RPC
+     * 异步后处理消息发送模板
      */
     @Bean
     public org.springframework.amqp.rabbit.core.RabbitTemplate rabbitTemplate(
@@ -70,7 +38,6 @@ public class RabbitMQConfig {
         org.springframework.amqp.rabbit.core.RabbitTemplate template = new org.springframework.amqp.rabbit.core.RabbitTemplate(
                 connectionFactory);
         template.setMessageConverter(jsonMessageConverter);
-        template.setReplyTimeout(10000);
         template.setMandatory(true);
         return template;
     }
@@ -86,22 +53,6 @@ public class RabbitMQConfig {
         factory.setConnectionFactory(connectionFactory);
         factory.setMessageConverter(jsonMessageConverter);
         return factory;
-    }
-
-    /**
-     * 实例独占的用户画像响应队列，连接关闭后自动清理。
-     */
-    @Bean
-    public Queue userProfileReplyQueue() {
-        return new AnonymousQueue(new Base64UrlNamingStrategy("ai.chat.user.profile.reply."));
-    }
-
-    /**
-     * 实例独占的向量记忆响应队列，连接关闭后自动清理。
-     */
-    @Bean
-    public Queue vectorMemoryReplyQueue() {
-        return new AnonymousQueue(new Base64UrlNamingStrategy("ai.chat.vector.memory.reply."));
     }
 
     /**

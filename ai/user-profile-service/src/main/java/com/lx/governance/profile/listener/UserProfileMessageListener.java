@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-@ConditionalOnProperty(name = "spring.rabbitmq.host")
+@ConditionalOnProperty(name = "ai-context.legacy-mq-rpc-enabled", havingValue = "true")
 public class UserProfileMessageListener {
 
     private final RedisProfileService redisProfileService;

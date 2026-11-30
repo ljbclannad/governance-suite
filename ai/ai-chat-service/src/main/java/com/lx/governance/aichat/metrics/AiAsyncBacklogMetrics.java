@@ -4,13 +4,9 @@ import java.util.Properties;
 import java.util.function.ToDoubleFunction;
 
 import org.springframework.amqp.core.AmqpAdmin;
-import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.rabbit.core.RabbitAdmin;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
-import com.lx.governance.aichat.client.UserProfileClientFixed;
-import com.lx.governance.aichat.client.VectorMemoryClientFixed;
 import com.lx.governance.aichat.config.RabbitMQConfig;
 
 import io.micrometer.core.instrument.Gauge;
@@ -23,28 +19,13 @@ public class AiAsyncBacklogMetrics {
 
     public AiAsyncBacklogMetrics(
             MeterRegistry meterRegistry,
-            AmqpAdmin amqpAdmin,
-            UserProfileClientFixed userProfileClient,
-            VectorMemoryClientFixed vectorMemoryClient,
-            @Qualifier("userProfileReplyQueue") Queue userProfileReplyQueue,
-            @Qualifier("vectorMemoryReplyQueue") Queue vectorMemoryReplyQueue) {
+            AmqpAdmin amqpAdmin) {
         this.amqpAdmin = amqpAdmin;
 
         bindQueueGauge(meterRegistry, "chat_history_sync", RabbitMQConfig.CHAT_HISTORY_SYNC_QUEUE, "ready");
         bindQueueGauge(meterRegistry, "chat_history_sync", RabbitMQConfig.CHAT_HISTORY_SYNC_QUEUE, "consumers");
         bindQueueGauge(meterRegistry, "memory_extraction", "memory.extraction.queue", "ready");
         bindQueueGauge(meterRegistry, "memory_extraction", "memory.extraction.queue", "consumers");
-        bindQueueGauge(meterRegistry, "user_profile_reply", userProfileReplyQueue.getName(), "ready");
-        bindQueueGauge(meterRegistry, "vector_memory_reply", vectorMemoryReplyQueue.getName(), "ready");
-
-        Gauge.builder("ai.rpc.pending.requests", userProfileClient, UserProfileClientFixed::getPendingRequestCount)
-                .description("Pending user profile RPC requests")
-                .tag("client", "user_profile")
-                .register(meterRegistry);
-        Gauge.builder("ai.rpc.pending.requests", vectorMemoryClient, VectorMemoryClientFixed::getPendingRequestCount)
-                .description("Pending vector memory RPC requests")
-                .tag("client", "vector_memory")
-                .register(meterRegistry);
     }
 
     private void bindQueueGauge(
@@ -76,14 +57,6 @@ public class AiAsyncBacklogMetrics {
 
     public double memoryExtractionReadyCount() {
         return readQueueReadyCount("memory.extraction.queue");
-    }
-
-    public double userProfilePendingRequestCount(UserProfileClientFixed userProfileClient) {
-        return userProfileClient.getPendingRequestCount();
-    }
-
-    public double vectorMemoryPendingRequestCount(VectorMemoryClientFixed vectorMemoryClient) {
-        return vectorMemoryClient.getPendingRequestCount();
     }
 
     private double readQueueMetric(String queueName, Object propertyKey) {

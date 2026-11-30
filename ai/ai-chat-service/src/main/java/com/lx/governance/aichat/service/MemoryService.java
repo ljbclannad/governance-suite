@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -41,14 +40,14 @@ public class MemoryService {
      * @param query      查询文本
      * @return 记忆列表
      */
-    public CompletableFuture<List<MemoryItemDTO>> retrieveMemories(
+    public List<MemoryItemDTO> retrieveMemories(
             String groupId,
             String customerId,
             String query) {
         return retrieveMemories(groupId, customerId, query, null, null, null, null);
     }
 
-    public CompletableFuture<List<MemoryItemDTO>> retrieveMemories(
+    public List<MemoryItemDTO> retrieveMemories(
             String groupId,
             String customerId,
             StructuredMemoryQuery structuredQuery) {
@@ -65,7 +64,7 @@ public class MemoryService {
                 structuredQuery);
     }
 
-    public CompletableFuture<List<MemoryItemDTO>> retrieveMemories(
+    public List<MemoryItemDTO> retrieveMemories(
             String groupId,
             String customerId,
             String query,
@@ -76,7 +75,7 @@ public class MemoryService {
         return retrieveMemories(groupId, customerId, query, memoryTypes, minConfidence, verifiedOnly, recentDays, null);
     }
 
-    private CompletableFuture<List<MemoryItemDTO>> retrieveMemories(
+    private List<MemoryItemDTO> retrieveMemories(
             String groupId,
             String customerId,
             String query,
@@ -110,46 +109,45 @@ public class MemoryService {
         // 1. 向量检索（请求更多数量以便过滤）
         int fetchCount = maxCount * 2;
 
-        return vectorMemoryClient.requestMemories(
-                        groupId,
-                        customerId,
-                        query,
-                        fetchCount,
-                        memoryTypes,
-                        minConfidence,
-                        verifiedOnly,
-                        recentDays,
-                        effectiveStructuredQuery)
-                .thenApply(memories -> {
-                    log.info("向量检索返回 {} 条记忆", memories.size());
+        try {
+            List<MemoryItemDTO> memories = vectorMemoryClient.requestMemories(
+                    groupId,
+                    customerId,
+                    query,
+                    fetchCount,
+                    memoryTypes,
+                    minConfidence,
+                    verifiedOnly,
+                    recentDays,
+                    effectiveStructuredQuery);
+            log.info("向量检索返回 {} 条记忆", memories.size());
 
-                    // 2. 按相似度过滤（进行二次过滤，避免rerank后还是存在很多不相关文档，底层必须先做分数归一化，不然这层二次过滤会失真）
-                    List<MemoryItemDTO> filtered = memories.stream()
-                            .filter(m -> m.getSimilarity() != null && m.getSimilarity() >= similarityThreshold)
-                            .collect(Collectors.toList());
+            // 2. 按相似度过滤（进行二次过滤，避免rerank后还是存在很多不相关文档，底层必须先做分数归一化，不然这层二次过滤会失真）
+            List<MemoryItemDTO> filtered = memories.stream()
+                    .filter(m -> m.getSimilarity() != null && m.getSimilarity() >= similarityThreshold)
+                    .collect(Collectors.toList());
 
-                    log.info("相似度过滤后剩余 {} 条记忆", filtered.size());
+            log.info("相似度过滤后剩余 {} 条记忆", filtered.size());
 
-                    // 3. 去重（如果启用）
-                    List<MemoryItemDTO> deduplicated = filtered;
-                    if (enableDeduplication) {
-                        deduplicated = deduplicateMemories(filtered);
-                        log.info("去重后剩余 {} 条记忆", deduplicated.size());
-                    }
+            // 3. 去重（如果启用）
+            List<MemoryItemDTO> deduplicated = filtered;
+            if (enableDeduplication) {
+                deduplicated = deduplicateMemories(filtered);
+                log.info("去重后剩余 {} 条记忆", deduplicated.size());
+            }
 
-                    // 4. 按相似度排序并限制数量
-                    List<MemoryItemDTO> result = deduplicated.stream()
-                            .sorted(Comparator.comparing(MemoryItemDTO::getSimilarity).reversed())
-                            .limit(maxCount)
-                            .collect(Collectors.toList());
+            // 4. 按相似度排序并限制数量
+            List<MemoryItemDTO> result = deduplicated.stream()
+                    .sorted(Comparator.comparing(MemoryItemDTO::getSimilarity).reversed())
+                    .limit(maxCount)
+                    .collect(Collectors.toList());
 
-                    log.info("最终返回 {} 条记忆", result.size());
-                    return result;
-                })
-                .exceptionally(ex -> {
-                    log.error("记忆检索失败 - groupId: {}, customerId: {}", groupId, customerId, ex);
-                    return new ArrayList<>();
-                });
+            log.info("最终返回 {} 条记忆", result.size());
+            return result;
+        } catch (Exception ex) {
+            log.error("记忆检索失败 - groupId: {}, customerId: {}", groupId, customerId, ex);
+            return new ArrayList<>();
+        }
     }
 
     /**

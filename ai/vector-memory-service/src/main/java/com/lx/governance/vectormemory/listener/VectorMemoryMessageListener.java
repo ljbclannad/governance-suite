@@ -5,10 +5,8 @@ import com.lx.governance.vectormemory.dto.ExtractionRequestMessage;
 import com.lx.governance.vectormemory.dto.MemoryItemDTO;
 import com.lx.governance.vectormemory.dto.MemoryRequestMessage;
 import com.lx.governance.vectormemory.dto.MemoryResponseMessage;
-import com.lx.governance.vectormemory.dto.StructuredMemoryQuery;
 import com.lx.governance.vectormemory.application.ingestion.MemoryExtractionService;
-import com.lx.governance.vectormemory.application.retrieval.MemoryRetrievalService;
-import com.lx.governance.vectormemory.domain.retrieval.StructuredMemoryQueryCompiler;
+import com.lx.governance.vectormemory.application.retrieval.MemoryQueryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.core.Message;
@@ -30,9 +28,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class VectorMemoryMessageListener {
 
-    private final MemoryRetrievalService memoryRetrievalService;
     private final MemoryExtractionService memoryExtractionService;
-    private final StructuredMemoryQueryCompiler structuredMemoryQueryCompiler;
+    private final MemoryQueryService memoryQueryService;
     private final RabbitTemplate rabbitTemplate;
 
     /**
@@ -43,7 +40,7 @@ public class VectorMemoryMessageListener {
      * @param request 记忆检索请求消息
      * @param message 原始消息（用于获取 replyTo）
      */
-    @RabbitListener(queues = "vector.memory.request")
+    @RabbitListener(queues = "vector.memory.request", autoStartup = "${ai-context.legacy-mq-rpc-enabled:false}")
     public void handleMemoryRequest(MemoryRequestMessage request, Message message) {
         // 设置 traceId（如果请求中包含，使用 correlationId 作为 traceId）
         if (request.getCorrelationId() != null) {
@@ -62,45 +59,7 @@ public class VectorMemoryMessageListener {
         response.setTimestamp(System.currentTimeMillis());
 
         try {
-            // 参数校验
-            if (request.getGroupId() == null || request.getCustomerId() == null || request.getQuery() == null) {
-                throw new IllegalArgumentException("groupId, customerId, and query are required");
-            }
-
-            int topK = request.getTopK() != null ? request.getTopK() : 5;
-            if (topK <= 0 || topK > 20) {
-                throw new IllegalArgumentException("topK must be between 1 and 20");
-            }
-
-            StructuredMemoryQuery.MemoryFilter filter = request.getStructuredQuery() != null
-                    ? request.getStructuredQuery().getFilter()
-                    : null;
-            com.lx.governance.vectormemory.dto.MemorySearchFilter compiledFilter =
-                    structuredMemoryQueryCompiler.compile(
-                            request.getStructuredQuery(),
-                            com.lx.governance.vectormemory.dto.MemorySearchFilter.builder()
-                                    .memoryTypes(filter != null ? filter.getMemoryTypes() : request.getMemoryTypes())
-                                    .minConfidence(filter != null ? filter.getMinConfidence() : request.getMinConfidence())
-                                    .verifiedOnly(filter != null ? filter.getVerifiedOnly() : request.getVerifiedOnly())
-                                    .recentDays(filter != null ? filter.getRecentDays() : request.getRecentDays())
-                                    .build());
-            String effectiveQuery = request.getStructuredQuery() != null
-                    && request.getStructuredQuery().getSemanticQuery() != null
-                    && !request.getStructuredQuery().getSemanticQuery().isBlank()
-                    ? request.getStructuredQuery().getSemanticQuery()
-                    : request.getQuery();
-
-            // 调用记忆检索服务
-            List<MemoryItemDTO> memories = memoryRetrievalService.retrieveGroupMemories(
-                    effectiveQuery,
-                    request.getGroupId(),
-                    request.getCustomerId(),
-                    topK,
-                    compiledFilter.getMemoryTypes(),
-                    compiledFilter.getMinConfidence(),
-                    Boolean.TRUE.equals(compiledFilter.getVerifiedOnly()),
-                    compiledFilter.getRecentDays()
-            );
+            List<MemoryItemDTO> memories = memoryQueryService.query(request);
 
             // 构建成功响应
             response.setSuccess(true);

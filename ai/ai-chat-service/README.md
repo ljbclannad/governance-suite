@@ -75,24 +75,30 @@
 
 `NORMAL` 与 `LIGHT` 的记忆检索数量分别为 10 和 5，其他级别为 0；缓存回答和熔断返回还有独立条件。当前状态通过 `GET /api/degradation/status` 和 `ai_degradation_level` 观察。各级实际效果需分别验证，不能仅凭枚举描述认为所有链路都已覆盖。
 
-## RabbitMQ RPC
+## 上下文 HTTP 查询与异步消息
 
-画像与向量记忆 RPC 的回复队列由每个聊天实例独立创建，名称分别为 `ai.chat.user.profile.reply.<随机后缀>` 和 `ai.chat.vector.memory.reply.<随机后缀>`。队列非持久化、连接独占并自动清理；请求的 `replyTo` 与本实例监听队列保持一致，确保回复由发起请求的聊天进程接收。画像和记忆服务继续按 `replyTo` 回传，无需同时升级。连接中断时在途请求仍受原有 5 秒超时约束，重新连接后由 RabbitAdmin 重新声明队列；不保证跨进程重启恢复在途 RPC。
+画像查询和长期记忆检索采用同步 HTTP，不再创建请求 Future、在途映射或回复队列。`MemoryService`、`LayeredMemoryOrchestrator` 直接返回查询结果；同步聊天在聊天执行器内顺序准备上下文，流式聊天沿用 `boundedElastic`，避免阻塞流式事件线程。外层会话并发保护、幂等与模型流式处理保持原有边界。
 
-RabbitMQ 账号需要具备这些动态队列的声明、读取及回复写入权限。积压监控查询本实例真实队列，指标仍使用 `user_profile_reply`、`vector_memory_reply` 两个稳定标签。升级时先停止旧聊天进程，再启动新进程；旧固定队列不自动删除。该改动只隔离 RPC 回复，共享请求及异步队列仍需通过不同 vhost 等方式实现环境隔离。
+| 查询 | 服务接口 | 聊天服务地址配置 | 默认值 |
+| --- | --- | --- | --- |
+| 画像 | `GET /internal/profiles/{customerId}` | `USER_PROFILE_SERVICE_BASE_URL` | `http://localhost:8101` |
+| 长期记忆 | `POST /internal/memories/search` | `VECTOR_MEMORY_SERVICE_BASE_URL` | `http://localhost:8102` |
 
-已有双实例 Broker 测试仅作为回复队列隔离的兼容性回归保留，不作为多实例部署验收要求。测试使用临时独占请求队列和合成响应，不读取患者数据、不调用模型、不消费现有业务队列。在 `governance-suite` 目录执行：
+三个服务均需注入相同的 `AI_CONTEXT_SERVICE_TOKEN`，聊天端通过 `X-AI-Context-Token` 携带凭据。服务端未配置凭据返回 503，调用凭据缺失或不匹配返回 401。接口仅供内部可信服务使用，部署时应限制网络访问；跨不可信网络时使用 HTTPS。请求的 `X-Correlation-Id` 用于关联调用与错误记录。
+
+连接和读取超时分别沿用 `service.timeout.user-profile`、`service.timeout.vector-memory`，默认各 5000 毫秒。它们分别限制连接与读取等待，不是整个聊天请求的总时限；当前客户端不自动重试，后续轮次可重新查询。画像失败返回不可用状态，本轮跳过画像补全；成功取得空画像仍执行原有补全判断。记忆查询失败记录错误并降级为空长期记忆，短期上下文继续保留。只读查询不产生写入或补偿任务。
+
+记忆请求沿用 `MemoryRequestMessage` 字段：`groupId`、`customerId`、`query`、`topK`、扁平筛选参数和 `structuredQuery`；`topK` 缺省为 5，合法范围 1～20。结构化查询的语义文本与筛选优先级、原召回算法和结果裁剪保持不变。响应沿用 `success`、`data`、`errorMessage`、`correlationId`、`timestamp`。无匹配记忆返回成功空数组；无用户的画像查询返回 `success=false`，与成功空画像区分。
+
+RabbitMQ 继续用于 `memory.extraction.queue` 和 `chat.history.sync.queue`。积压指标 `ai.async.queue.backlog` 只保留 `memory_extraction`、`chat_history_sync` 的 ready/consumers；移除 `ai.rpc.pending.requests`、两个回复队列标签及 `rpc-thresholds` 告警配置，原阶段耗时指标继续使用。
+
+升级时先部署画像、向量记忆服务，再切换聊天服务，按单实例规范先停旧进程再启新进程。若需要兼容尚未升级的聊天服务，可临时在两个下游服务设置 `AI_CONTEXT_LEGACY_MQ_RPC_ENABLED=true`；默认关闭，且新聊天端不会回退到 MQ。旧持久请求队列不会被自动删除，升级前应处理既有在途请求。客户端保留 `*ClientFixed` 类型名，原 RPC 测试文件名保留，但测试内容已改为 HTTP 契约及本地 HTTP 超时恢复验证。
+
+在 `governance-suite` 目录运行，无需真实 Broker、数据库、向量库或模型：
 
 ```bash
-# 先通过环境变量注入测试 Broker 凭据，勿将密码写入文件。
-export AI_TEST_RABBITMQ_HOST=175.27.242.127
-export AI_TEST_RABBITMQ_USERNAME=governance_app
-export AI_TEST_RABBITMQ_PASSWORD="$RABBITMQ_PASSWORD"
-# 可选：AI_TEST_RABBITMQ_PORT（默认 5672）、AI_TEST_RABBITMQ_VHOST（默认 /）
-mvn -f ai/ai-chat-service/pom.xml -Dtest=RpcReplyIsolationTest,RpcReplyBrokerIntegrationTest,AiAsyncBacklogMetricsTest test
+mvn -pl ai/ai-chat-service,ai/user-profile-service,ai/vector-memory-service -am -Dtest=RpcReplyIsolationTest,RpcReplyBrokerIntegrationTest,UserProfileQueryControllerTest,MemoryQueryControllerTest,MemoryServiceTest,LayeredMemoryOrchestratorTest,AiChatServiceConcurrencyTest,AiChatStreamServiceTest,AiAsyncBacklogMetricsTest,AsyncBacklogAlertMonitorTest,StructuredMemoryQueryCompilerTest -Dsurefire.failIfNoSpecifiedTests=false test
 ```
-
-未配置 `AI_TEST_RABBITMQ_HOST` 时仅跳过真实 Broker 测试；无需外部依赖的双实例乱序回复回归测试照常运行。
 
 ## 验证与代码入口
 

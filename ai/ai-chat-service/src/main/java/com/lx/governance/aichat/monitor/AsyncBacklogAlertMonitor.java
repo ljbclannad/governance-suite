@@ -8,8 +8,6 @@ import java.util.Map;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import com.lx.governance.aichat.client.UserProfileClientFixed;
-import com.lx.governance.aichat.client.VectorMemoryClientFixed;
 import com.lx.governance.aichat.config.AsyncBacklogAlertProperties;
 import com.lx.governance.aichat.metrics.AiAsyncBacklogMetrics;
 
@@ -23,8 +21,6 @@ public class AsyncBacklogAlertMonitor {
 
     private final AsyncBacklogAlertProperties properties;
     private final AiAsyncBacklogMetrics backlogMetrics;
-    private final UserProfileClientFixed userProfileClient;
-    private final VectorMemoryClientFixed vectorMemoryClient;
 
     private final Map<String, AlertState> alertStates = new HashMap<>();
 
@@ -57,18 +53,6 @@ public class AsyncBacklogAlertMonitor {
                 "chat.history.sync.queue backlog",
                 backlogMetrics.chatHistorySyncReadyCount(),
                 properties.getQueueThresholds().getChatHistorySyncReadyThreshold(),
-                now));
-        events.addAll(evaluateMetric(
-                "user_profile_pending_requests",
-                "user profile pending RPC requests",
-                backlogMetrics.userProfilePendingRequestCount(userProfileClient),
-                properties.getRpcThresholds().getUserProfilePendingThreshold(),
-                now));
-        events.addAll(evaluateMetric(
-                "vector_memory_pending_requests",
-                "vector memory pending RPC requests",
-                backlogMetrics.vectorMemoryPendingRequestCount(vectorMemoryClient),
-                properties.getRpcThresholds().getVectorMemoryPendingThreshold(),
                 now));
         return events;
     }

@@ -190,6 +190,10 @@ profile-completion:
   rules-config: classpath:profile-completion-rules.yml
 
 ai-chat:
+  profile:
+    base-url: ${USER_PROFILE_SERVICE_BASE_URL:http://localhost:8101}
+  memory:
+    base-url: ${VECTOR_MEMORY_SERVICE_BASE_URL:http://localhost:8102}
   follow-up-reminder:
     enabled: ${HIGH_RISK_FOLLOW_UP_ENABLED:false}
     service-token: ${FOLLOW_UP_SERVICE_TOKEN:}
@@ -216,9 +220,6 @@ ai-chat:
     queue-thresholds:
       memory-extraction-ready-threshold: 100
       chat-history-sync-ready-threshold: 100
-    rpc-thresholds:
-      user-profile-pending-threshold: 50
-      vector-memory-pending-threshold: 50
   agent:
     enabled: true
     service-id: ${DOCTOR_ASSISTANT_AGENT_SERVICE_ID:doctor-assistant-agent}
@@ -300,3 +301,7 @@ ai-chat:
     recovery:
       factor: 0.8 # 恢复因子（需降到降级阈值的 80%）
       duration-seconds: 30 # 持续时间（秒）
+
+# 内部上下文查询认证，三个服务使用相同的环境变量。
+ai-context:
+  service-token: ${AI_CONTEXT_SERVICE_TOKEN:}
