@@ -248,6 +248,7 @@ governance-suite/
 
 ### 开发规范
 
+- 各级目录下的 `.claude/`、`.cursor/`、`.vscode/`、`.idea/` 仅在本地使用，不纳入版本控制；项目共用的开发约定应写入 README 或 `AGENTS.md`。
 - **分布式系统**：参考 [distributed/CLAUDE.md](distributed/AGENTS.md)
 - **AI 服务**：参考 [ai/CLAUDE.md](ai/AGENTS.md)
 

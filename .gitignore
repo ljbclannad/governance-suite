@@ -55,9 +55,13 @@ logs/
 test-results*.log
 order-service.log
 
-# IDE and OS files
+# AI 助手与 IDE 本地配置（适用于各级子目录）
+.claude/
+.cursor/
 .idea/
 .vscode/
+
+# 系统文件
 .DS_Store
 
 # Backup files
@@ -69,9 +73,6 @@ docs/
 
 # matt
 #.scratch/
-
-# Claude Code worktrees
-.claude/worktrees/
 
 # 患者聊天路由测试使用的固定合成样本
 !/ai/ai-chat-service/src/test/resources/evaluation/patient-chat-v2.json
