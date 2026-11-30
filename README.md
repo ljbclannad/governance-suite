@@ -2,6 +2,37 @@
 
 一个面向学习和实验的多系统仓库，展示微服务架构下的核心技术能力。
 
+## 仓库与获取方式
+
+本项目已从 [`code-snippets`](https://github.com/ljbclannad/code-snippets) 拆分为独立仓库 [`ljbclannad/governance-suite`](https://github.com/ljbclannad/governance-suite)，保留了该目录相关的提交历史、作者和时间。由于目录提升为仓库根目录，提取后的提交 SHA 与原仓库不同；原仓库的既有历史保持不变。
+
+单独开发本项目：
+
+```bash
+git clone https://github.com/ljbclannad/governance-suite.git
+cd governance-suite
+```
+
+也可以继续在原有 `code-snippets/governance-suite/` 路径开发，该路径现在是 Git 子模块：
+
+```bash
+git clone --recurse-submodules https://github.com/ljbclannad/code-snippets.git
+cd code-snippets/governance-suite
+git switch main
+```
+
+已有 `code-snippets` 克隆在拉取迁移提交后，执行 `git submodule update --init --recursive` 初始化子模块。执行更新或切换分支前，先保存本地改动。
+
+在子模块内提交并推送代码后，如需让父仓库引用新版本，再从 `code-snippets` 根目录执行：
+
+```bash
+git add governance-suite
+git commit -m "更新 governance-suite 子模块版本"
+git push
+```
+
+父仓库记录子模块的具体提交，拉取父仓库不会自动跟随子模块 `main` 的最新版本。以下构建和启动命令均在 `governance-suite` 根目录执行。
+
 ## 项目概览
 
 本仓库包含两个独立的技术体系，共享同一套基础设施：
