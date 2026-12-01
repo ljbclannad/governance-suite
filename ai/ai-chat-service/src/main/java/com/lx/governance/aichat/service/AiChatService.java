@@ -693,13 +693,28 @@ public class AiChatService {
         ChatGenerationResult chatResult = new ChatGenerationResult();
         chatResult.setAnswer(qaResult.answer());
         chatResult.setConversationId(sessionId);
-        chatResult.setMessageId("kb-qa-" + java.util.UUID.randomUUID());
+        chatResult.setMessageId("kb-qa-" + UUID.randomUUID());
+        if (qaResult.tokenUsage() != null) {
+            var metadata = new ChatGenerationResult.Metadata();
+            metadata.recordTokenUsage(qaResult.tokenUsage());
+            chatResult.setMetadata(metadata);
+            var usage = qaResult.tokenUsage();
+            if (usage.promptTokens() != null && usage.completionTokens() != null) {
+                try {
+                    quotaService.consumeQuota(request.getCustomerId(), sessionId,
+                            request.getRequestId() == null || request.getRequestId().isBlank()
+                                    ? chatResult.getMessageId() : request.getRequestId().trim(),
+                            usage.promptTokens(), usage.completionTokens());
+                } catch (Exception e) {
+                    log.warn("知识问答用量结算失败，correlationId={}, 类型={}", correlationId, e.getClass().getSimpleName());
+                }
+            }
+        }
         chatAsyncProcessingService.handleChatCompleted(request, chatResult, correlationId);
         metrics.recordConversationPathLatency("kb_qa", System.currentTimeMillis() - startTime);
         metrics.recordRouteResult("KB_QA", qaResult.uncertain(), System.currentTimeMillis() - startTime);
         ChatResponse response = ChatResponse.success(qaResult.answer(), sessionId, qaResult.patientVisibleEvidence());
         addDegradationNotice(response);
-        cacheResponseIfNeeded(request, response);
         return response;
     }
 

@@ -32,6 +32,7 @@ import com.lx.governance.aichat.dto.DoctorAssistantTaskRequest;
 import com.lx.governance.aichat.client.UserProfileClientFixed;
 import com.lx.governance.aichat.dto.ChatRequest;
 import com.lx.governance.aichat.dto.ChatResponse;
+import com.lx.governance.aichat.dto.ChatGenerationResult;
 import com.lx.governance.aichat.dto.PatientVisibleEvidence;
 import com.lx.governance.aichat.degradation.DegradationLevel;
 import com.lx.governance.aichat.degradation.DegradationManager;
@@ -196,10 +197,23 @@ class AiChatStreamServiceTest {
         when(sessionContextService.getOrCreateContext(any(), any(), any(), any(), any(), any()))
                 .thenReturn(SessionContext.builder().conversationId("knowledge-conversation").userIntent("fact_query").build());
         when(medicalKnowledgeQaService.shouldUseKnowledgeQa(any())).thenReturn(true);
+        var evidence = List.of(PatientVisibleEvidence.builder().citationId("E1").docId("doc1")
+                .chunkId("chunk1").indexRevision(1L).title("合成资料").source("synthetic").build());
         when(medicalKnowledgeQaService.answer(any(), any())).thenReturn(
-                MedicalKnowledgeQaService.QaResult.reply("知识回复", List.of(), false));
+                new MedicalKnowledgeQaService.QaResult("知识回复[E1]", evidence, false, false, null,
+                        new ChatGenerationResult.TokenUsage(10, 5, 15)));
         var events = aiChatStreamService.handleChatStreamRequest(request).collectList().block(Duration.ofSeconds(3));
-        assertTrue(events.stream().anyMatch(event -> "知识回复".equals(event.getContent())));
+        assertEquals(List.of(StreamEvent.EventType.START, StreamEvent.EventType.STATUS,
+                StreamEvent.EventType.CONTENT, StreamEvent.EventType.DONE), events.stream().map(StreamEvent::getType).toList());
+        assertTrue(new ObjectMapper().writeValueAsString(events.get(1)).contains("\"citationId\":\"E1\""));
+        assertEquals("知识回复[E1]", events.get(2).getContent());
+        assertEquals(15, events.stream().filter(e -> e.getType() == StreamEvent.EventType.DONE)
+                .findFirst().orElseThrow().getTokenUsage().getTotalTokens());
+        verify(quotaService).consumeQuota(eq("customer-1"), eq("knowledge-conversation"), anyString(), eq(10), eq(5));
+        var saved = ArgumentCaptor.forClass(ChatGenerationResult.class);
+        verify(chatAsyncProcessingService).handleChatCompleted(eq(request), saved.capture(), anyString());
+        assertEquals("知识回复[E1]", saved.getValue().getAnswer());
+        assertEquals(15, saved.getValue().getMetadata().resolveTokenUsage().totalTokens());
         Mockito.verifyNoInteractions(layeredMemoryOrchestrator);
     }
 

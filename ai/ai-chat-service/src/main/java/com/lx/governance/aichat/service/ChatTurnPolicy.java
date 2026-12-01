@@ -88,7 +88,7 @@ public class ChatTurnPolicy {
 
     Plan decide(ChatRequest request, SessionContext context, TaskTriggerDecision trigger, boolean visitor) {
         if (knowledge.shouldUseKnowledgeQa(trigger)) {
-            var answer = knowledge.answer(request.getMessage(), trigger);
+            var answer = knowledge.answer(request.getMessage(), context);
             if (!answer.escalateToAgent()) {
                 return new Plan(Route.KNOWLEDGE, trigger, answer, null);
             }

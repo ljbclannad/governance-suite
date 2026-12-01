@@ -7,6 +7,9 @@ import lombok.Data;
 @Data
 public class KbSearchResponse {
     private Boolean success;
+    private String retrievalStatus;
+    private String backend;
+    private String degradedReason;
     private List<KbSearchResult> results;
     private Integer totalCount;
 }

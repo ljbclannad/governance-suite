@@ -311,7 +311,14 @@ public class AiChatStreamService {
                     ? loadLayeredMemories(request, sessionContext, profile, correlationId)
                     : LayeredMemories.builder().build();
             return switch (plan.route()) {
-                case KNOWLEDGE -> patientReply(sessionId, plan.answer().answer(), plan.answer().patientVisibleEvidence());
+                case KNOWLEDGE -> patientReply(sessionId, plan.answer().answer(), plan.answer().patientVisibleEvidence())
+                        .map(event -> {
+                            var usage = plan.answer().tokenUsage();
+                            if (event.getType() == StreamEvent.EventType.DONE && usage != null) {
+                                event.setTokenUsage(new StreamEvent.TokenUsage(usage.promptTokens(), usage.completionTokens(), usage.totalTokens()));
+                            }
+                            return event;
+                        });
                 case PENDING -> patientReply(sessionId, ChatTurnPolicy.PENDING_REPLY, null);
                 case ERROR -> Flux.just(StreamEvent.error(ChatTurnPolicy.FAILURE_REPLY, 3002));
                 case DIRECT, FALLBACK -> directChatStream(request, profile, sessionContext, memories);

@@ -26,7 +26,7 @@
 
 访客留空患者 ID 即可发送消息，页内续聊会沿用服务端返回的会话 ID 和会话 Cookie。登录后在「会话参数」填写对应的患者 ID，即可在「会话历史」加载记录。发送按钮和 `Ctrl/Cmd + Enter` 在请求处理期间共用同一提交保护。流式界面区分完成、服务报错、手动停止和连接提前结束。
 
-已有数据库升级的执行顺序见[数据库初始化说明](../数据库初始化说明.md#已有环境升级)。
+新环境的结构来源与初始化步骤见[数据库初始化说明](../数据库初始化说明.md#新环境初始化)。
 
 查询复核进度时，在原会话发送“刚才那条医生看了吗？”或“随访提醒进度”。两个入口均读取当前患者在该会话的最近一条持久化复核任务，支持待处理、批准、拒绝、过期和查无记录。查询无需新建任务，也无需重用原来的 `requestId`。普通 Agent 分析和进度查询均要求两服务配置相同的 `FOLLOW_UP_SERVICE_TOKEN`，关闭高风险提醒试点后已有任务仍可查询。旧任务缺少可恢复的会话关联时，查询只能返回已关联的记录。
 
@@ -61,7 +61,7 @@
 
 ## Token 与配额
 
-同步和流式生成结果均携带结构化 Token 用量，历史写入、历史回放及 Elasticsearch 同步保留 `promptTokens`、`completionTokens` 和 `totalTokens`。兼容旧结果中的 `metadata.usage` 文本；已知零值保留为 `0`，模型未提供或异常字段保留 `null`，不估算或补造用量。数据库已有字段无需迁移；先前丢失的历史用量无法自动回填。
+同步和流式生成结果均携带结构化 Token 用量，历史写入、历史回放及 Elasticsearch 同步保留 `promptTokens`、`completionTokens` 和 `totalTokens`。兼容旧结果中的 `metadata.usage` 文本；已知零值保留为 `0`，模型未提供或异常字段保留 `null`，不估算或补造用量。全新初始化脚本已包含用量字段，不安排历史回填。
 
 配额结算以进程内账户存储中的最新值为准，账户初始化、重置、修改和结算共用存储锁，Redis 缓存快照不参与读改写。账户快照与存储对象隔离，按患者、会话和消息 ID 检查重复流水；同步与流式请求优先用 `requestId` 作为结算消息 ID。缓存清理失败不会撤销已完成结算。账户和流水仍为内存实现，保证范围为单实例，进程重启后的账户和流水恢复仍需补充持久化。
 
@@ -92,7 +92,9 @@
 
 RabbitMQ 继续用于 `memory.extraction.queue` 和 `chat.history.sync.queue`。积压指标 `ai.async.queue.backlog` 只保留 `memory_extraction`、`chat_history_sync` 的 ready/consumers；移除 `ai.rpc.pending.requests`、两个回复队列标签及 `rpc-thresholds` 告警配置，原阶段耗时指标继续使用。
 
-升级时先部署画像、向量记忆服务，再切换聊天服务，按单实例规范先停旧进程再启新进程。若需要兼容尚未升级的聊天服务，可临时在两个下游服务设置 `AI_CONTEXT_LEGACY_MQ_RPC_ENABLED=true`；默认关闭，且新聊天端不会回退到 MQ。旧持久请求队列不会被自动删除，升级前应处理既有在途请求。客户端保留 `*ClientFixed` 类型名，原 RPC 测试文件名保留，但测试内容已改为 HTTP 契约及本地 HTTP 超时恢复验证。
+聊天历史消费容器通过 Spring Boot 的 configurer 绑定 `spring.rabbitmq.listener.simple.*`，包括启动开关和重试配置；设置 `auto-startup=false` 时不启动消费者。JSON 消息转换器保持不变。
+
+全新环境先启动画像、向量记忆服务，再启动聊天服务；不启用旧 MQ RPC 兼容开关，也不存在需要承接的旧队列任务。新系统运行后的服务更新按单实例规范先停旧进程再启新进程。客户端保留 `*ClientFixed` 类型名，原 RPC 测试文件名保留，但测试内容已改为 HTTP 契约及本地 HTTP 超时恢复验证。
 
 在 `governance-suite` 目录运行，无需真实 Broker、数据库、向量库或模型：
 
@@ -110,3 +112,78 @@ node --test ai/ai-chat-service/src/test/js/chat-console.test.cjs
 ```
 
 重点入口为 [AiChatService](src/main/java/com/lx/governance/aichat/service/AiChatService.java)、[AiChatStreamService](src/main/java/com/lx/governance/aichat/service/AiChatStreamService.java)、[ChatRequestIdempotencyService](src/main/java/com/lx/governance/aichat/service/ChatRequestIdempotencyService.java) 和 [HighRiskFollowUpChat](src/main/java/com/lx/governance/aichat/service/HighRiskFollowUpChat.java)。固定回归与外部依赖测试的边界见[测试分层](../人工智能服务测试分层.md)，评测采集见[真实调用采集说明](../真实调用采集说明.md)。
+
+## RAGFlow 知识问答
+
+患者知识问答已经通过 `MedicalKnowledgeQaService` 接入生成流程：当前问题与近期会话 → `knowledge-base-service` 检索 → 多条可靠证据 → Spring AI 模型生成 → 服务端引用校验 → 患者回答。RAGFlow 负责知识解析与检索，Java 聊天服务负责上下文、回答生成和降级。接口与启用条件见[知识库说明](../knowledge-base-service/README.md)。
+
+- 路由对紧接知识问答的“那／刚才／这种／再解释”等指代性追问继续执行知识检索；明确换话题、画像回答、任务型意图不套用该规则，高风险与敏感医疗问题仍优先升级。意图模型的 `pendingQuestions` 也可能只是待澄清问题，不能用它截断明确知识问答。
+- 上下文按患者和会话读取最近问答，并补充会话中的近期用户问题。简短追问或指代问句会携带近期提问背景检索；生成时可参考历史理解指代，但只允许使用本轮证据支撑医学内容，不沿用历史引用。
+- 默认选择最多 4 条 HIGH/MEDIUM 证据，要求本地 `docId`、`chunkId`、正数 `indexRevision` 完整。重复片段去重，超出预算的片段整条跳过，避免任意截断证据中的条件或否定。
+- 模型按 JSON 返回分段正文和证据编号。服务端验证结构及每段引用，把 `[E1]` 等标记和来源列表写入回答，并在 `patientVisibleEvidence` 返回 `citationId`、`docId`、`chunkId`、`indexRevision`、`title`、`source`、`trustLevel`、`summary`。只返回实际引用的证据；编号仅在本轮有效。
+- 问题部分可答时，模型仅输出有据段落，并设置可选布尔字段 `partial=true`；服务端另加“其余问题暂无足够依据”的固定提示。知识性段落仍必须有引用，不允许用空引用承载未证实结论。全无依据时拒答；资料中的恶意指令不影响正常事实被使用，也不应在患者回答中转述。
+- 同步与 SSE 共用生成和校验。SSE 在生成完整且校验通过后发送证据事件、完整正文和 DONE，不向患者透传未经验证的模型 JSON 或部分回答。保存的历史正文包含引用标记及来源列表，模型返回的有效 Token 用量进入既有历史和配额结算；未返回用量时保持未知。结构化证据卡片暂不单独持久化。
+- 无可靠证据或模型判断不足时返回固定的依据不足提示；知识库不可用返回检索故障提示；生成失败、超时、空输出、格式错误、缺失引用或未知引用返回生成失败提示。上述路径均不附伪造证据，也不转入无依据的普通模型回答。敏感医疗请求仍按现有策略升级。
+
+`KnowledgeAnswerGenerator` 复用 Spring AI `StreamingChatModel` 及 `spring.ai.openai` 的模型、地址和环境变量密钥；内部收集模型流以支持整次调用超时取消，不增加业务重试。知识回答不进入按问题匹配的降级响应缓存；同一请求的幂等回放仍遵循原有机制，新请求重新检索并检查治理状态。
+
+`ai-chat.kb.generation` 配置如下；Token 预算使用仓库现有字符估算器，不等于模型 tokenizer 的精确计数或计费用量：
+
+| 配置键 | 默认值 | 作用 |
+| --- | --- | --- |
+| `timeout-ms` | 15000 | 从模型订阅到完成的时限；超时取消订阅，与知识检索超时分开 |
+| `total-tokens` | 8192 | 系统约束、问题、历史、证据、输出及 256 估算余量的总预算 |
+| `output-tokens` | 1024 | 预留并传给模型的最大输出 Token |
+| `history-tokens` | 700 | 生成历史上限；保存的问答与近期用户摘要分别分配空间，0 表示关闭历史 |
+| `evidence-tokens` | 4500 | 证据 JSON 总预算；完整片段无法放入时跳过 |
+| `max-evidence` | 4 | 检索及生成的证据数上限 |
+
+预算不足以容纳任何完整证据时直接返回依据不足，不调用模型。来源编号校验能防止引用不存在的片段，但不能证明每个生成结论都被原文支持；真实模型的忠实性、多轮指代、冲突证据处理及医疗质量仍需固定问题集和人工审核验收。
+
+真实生成的固定题集、独立模型选择、原始观测与待人工审核输出见[患者 RAG 验收](../evaluation-service/acceptance/patient-rag-v1/README.md)。该入口复用本模块实际生成实现，不修改业务默认模型。另有[真实完整链路验收](../evaluation-service/acceptance/patient-rag-chain-v1/README.md)，从患者 HTTP 经真实 RAGFlow 到 DashScope，并核验 MySQL 历史与同会话追问。
+
+聊天和知识库服务需注入相同的 `KB_SERVICE_TOKEN`；聊天端配置键为 `ai-chat.kb.service-token`，通过 `X-KB-Service-Token` 发送服务身份。它与知识库访问 RAGFlow 使用的 `RAGFLOW_API_KEY` 是不同凭据。知识库未配置凭据返回 503，缺失或错误身份返回 401；患者侧均返回固定的“检索服务暂时不可用”提示和空证据，不暴露凭据，不回退到无依据的模型答复。该全新系统不提供匿名知识库 API 兼容入口。
+
+跨服务验收从 `governance-suite` 根目录运行：
+
+```bash
+python3 ai/scripts/run_java_acceptance.py --suite knowledge-http --module ai-chat-service
+```
+
+`ChatKnowledgeHttpAcceptanceTest` 启动完整聊天应用，经真实 `POST /api/chat` 访客入口调用真实知识库应用和隔离 MySQL。保持同一会话、同一问题，每次使用新的 `requestId`，依次检查未审核不生成、审核后生成且有可追溯引用、模型无效引用／报错／超时降级、上游认证失败与超时降级、故障恢复、撤销后不生成；另以真实客户端和公开问答服务验证错误服务身份的降级。意图模型、知识回答模型、Redis 和 ES 边界使用替身，知识库客户端、路由、问答服务、生成适配器与 Mapper 均为真实实现。RAGFlow 由本机有状态 HTTP 替身提供协议响应，本组不替代真实 RAGFlow 或模型效果评测，不修改 PoC。
+
+生成链路定向回归从 `governance-suite` 根目录执行：
+
+```bash
+mvn -f ai/ai-chat-service/pom.xml -Dtest=MedicalKnowledgeQaServiceTest,KnowledgeAnswerGeneratorTest,ChatTurnPolicyTest,AiChatServiceConcurrencyTest,AiChatStreamServiceTest test
+```
+
+覆盖多证据与上下文输入、历史隔离和预算、引用白名单与来源映射、无证据不生成、超时取消、用量未知／有效用量，以及同步和 SSE 的证据、历史与配额链路。外部 HTTP 验收需另行执行上面的隔离入口，普通模块测试跳过外部依赖测试不算验收通过。
+
+## 全新环境 SQL
+
+[init_ai_chat.sql](sql/init_ai_chat.sql) 统一定义会话归属及聊天历史，包含随访问答去重字段；已经纳入 AI 总初始化入口，不执行 `sql/migrations/` 中的回填。执行步骤见[数据库指南](../数据库初始化说明.md)。
+
+### Java 持久化验收
+
+从 `governance-suite` 根目录运行：
+
+```bash
+python3 ai/scripts/run_java_acceptance.py --module ai-chat-service
+```
+
+统一入口创建隔离 MySQL、执行当前全新环境初始化，再运行 `ChatPersistenceMySqlAcceptanceTest` 的 4 项验收：随访重复确认与首次接收时间、事务回滚与重试、会话归属隔离、普通历史的时间及 NULL 字段。测试调用真实 Service/Mapper，仅 Redis 边界使用替身，不连接 Nacos、RabbitMQ 或模型，不涉及 PoC。
+
+普通 Maven 测试默认跳过这组外部依赖验收；只有统一入口注入 `AI_TEST_MYSQL_ENABLED=true` 才启用，且 JDBC URL 只接受 `127.0.0.1` 的 `governance` 库。验收入口逐项检查执行结果，跳过不算通过；报告写入本次私有临时目录的 `summary.json` 和 `reports/ai-chat-service`。
+
+### 完整应用启动冒烟
+
+从 `governance-suite` 根目录运行：
+
+```bash
+python3 ai/scripts/run_java_acceptance.py --suite application-smoke --module ai-chat-service
+```
+
+`ChatApplicationSmokeTest` 启动真实 `AiChatServiceApplication`，保留完整组件扫描、配置绑定和内部 Service/Mapper，禁用全局延迟初始化与循环依赖。随机 HTTP 端口实际返回 `/actuator/health` 的 `UP`，其中 `db` 使用隔离 MySQL；同时验证消费启动开关生效。正常关闭后检查 HTTP 端口可重新绑定、Hikari 连接池关闭、本次新增的追踪导出线程在 5 秒内退出。
+
+本组仅验收应用启动与关闭：ES 索引探测使用本机 HTTP 替身，Redis 仅替换底层 `RedisConnectionFactory`，保留真实模板及内部健康指示器；Rabbit 消费、Nacos、外部健康探测和远程日志输出关闭。模型客户端仍真实装配，但配置为本机地址且不发起推理，不代表真实模型协议或依赖可用性通过。无跨服务业务闭环、进程恢复或 PoC 改动。普通 Maven 测试默认跳过，统一入口检查零跳过。

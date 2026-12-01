@@ -42,10 +42,11 @@ public class RestClientConfig {
     }
 
     @Bean
-    public RestClient knowledgeBaseRestClient() {
+    public RestClient knowledgeBaseRestClient(@Value("${ai-chat.kb.service-token:}") String serviceToken) {
         return RestClient.builder()
                 .baseUrl(knowledgeBaseBaseUrl)
                 .defaultHeader("Content-Type", "application/json")
+                .defaultHeader("X-KB-Service-Token", serviceToken)
                 .requestFactory(clientHttpRequestFactory(knowledgeBaseTimeoutMs))
                 .build();
     }

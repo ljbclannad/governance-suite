@@ -35,7 +35,7 @@ class ChatTurnPolicyTest {
         assertEquals("请补充年龄", policy.profileQuestion(request, context, profile, trigger));
         verify(state).recordFollowUp("c1", List.of("请补充年龄"), List.of("age"));
         when(knowledge.shouldUseKnowledgeQa(trigger)).thenReturn(true);
-        when(knowledge.answer(null, trigger)).thenReturn(MedicalKnowledgeQaService.QaResult.escalate("需要进一步复核"));
+        when(knowledge.answer(null, context)).thenReturn(MedicalKnowledgeQaService.QaResult.escalate("需要进一步复核"));
         assertNull(policy.profileQuestion(request, context, profile, trigger));
         when(runtime.evaluateInvocation(eq(request), eq(context), any())).thenReturn(
                 new PlatformRouteDecision(PlatformRouteTarget.PENDING_REVIEW_SHORT_CIRCUIT, false, "pending"));

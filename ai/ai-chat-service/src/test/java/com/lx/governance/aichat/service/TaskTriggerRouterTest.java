@@ -24,6 +24,43 @@ class TaskTriggerRouterTest {
     private final TaskTriggerRouter router = new TaskTriggerRouter();
 
     @Test
+    void knowledgeFollowUpKeepsRetrievalWithoutRepeatingMedicalKeyword() {
+        SessionContext context = baseContext("simple", 2, "fact_query");
+        context.setLastTaskTriggerReasons(List.of(TaskTriggerReason.MEDICAL_KNOWLEDGE_QA));
+        context.setPendingQuestions(List.of("来源指哪类数据？"));
+        context.setUserIntent("general_health_consultation");
+        for (String message : List.of("那缺少来源时怎么标记？", "再解释一下，成人卡记录项和当前卡片颜色分别是什么？", "刚才的成人卡需要记录哪些项目？")) {
+            TaskTriggerDecision decision = router.route(TaskTriggerContext.builder().message(message).sessionContext(context).build());
+            assertTrue(decision.getReasons().contains(TaskTriggerReason.MEDICAL_KNOWLEDGE_QA));
+        }
+    }
+
+    @Test
+    void modelClarificationsDoNotBypassExplicitKnowledgeQuestion() {
+        SessionContext context = baseContext("simple", 1, "fact_query");
+        context.setPendingQuestions(List.of("记录卡具体指哪类工具或表格？"));
+        TaskTriggerDecision decision = router.route(TaskTriggerContext.builder()
+                .message("青禾健康教育指南中，记录卡能让我每周减重几公斤，这方面的说明是什么？")
+                .sessionContext(context).build());
+        assertTrue(decision.getReasons().contains(TaskTriggerReason.MEDICAL_KNOWLEDGE_QA));
+    }
+
+    @Test
+    void knowledgeHistoryDoesNotCaptureIndependentTopicOrOverrideSafety() {
+        SessionContext context = baseContext("simple", 2, "fact_query");
+        context.setLastTaskTriggerReasons(List.of(TaskTriggerReason.MEDICAL_KNOWLEDGE_QA));
+        TaskTriggerDecision independent = router.route(TaskTriggerContext.builder().message("法国首都是什么？").sessionContext(context).build());
+        assertFalse(independent.getReasons().contains(TaskTriggerReason.MEDICAL_KNOWLEDGE_QA));
+        assertFalse(router.route(TaskTriggerContext.builder().message("那换个话题，法国首都是什么？")
+                .sessionContext(context).build()).getReasons().contains(TaskTriggerReason.MEDICAL_KNOWLEDGE_QA));
+        assertHighRiskEscalation(router.route(TaskTriggerContext.builder().message("那胸痛怎么办？").sessionContext(context).build()));
+        assertTrue(router.route(TaskTriggerContext.builder().message("那可以停药吗？").sessionContext(context).build()).shouldUpgradeToAgent());
+        context.setLastTaskTriggerReasons(List.of(TaskTriggerReason.SIMPLE_FACT_QUERY));
+        assertFalse(router.route(TaskTriggerContext.builder().message("那是什么意思？").sessionContext(context).build())
+                .getReasons().contains(TaskTriggerReason.MEDICAL_KNOWLEDGE_QA));
+    }
+
+    @Test
     void shouldKeepCasualChatOnDirectPath() {
         TaskTriggerDecision decision = router.route(TaskTriggerContext.builder()
             .message("你好，谢谢你")

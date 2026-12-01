@@ -13,6 +13,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class PatientVisibleEvidence {
+    private String citationId;
+    private String docId;
+    private String chunkId;
+    private Long indexRevision;
     private String title;
     private String summary;
     private String source;

@@ -3,6 +3,7 @@ package com.lx.governance.aichat.service;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
@@ -91,7 +92,7 @@ public class TaskTriggerRouter implements PlatformTaskRouter {
             .taskType(resolveTaskType(platformDecision.getTaskType()))
             .reasons(platformDecision.getReasons().stream()
                 .map(this::resolveReason)
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .toList())
             .summary(platformDecision.getSummary())
             .build();
@@ -112,6 +113,28 @@ public class TaskTriggerRouter implements PlatformTaskRouter {
             );
         }
 
+        boolean medicalKnowledgeIntent = hasIntent(intent, INTENT_MEDICAL_KNOWLEDGE_QA);
+        boolean knowledgeFollowUp = isKnowledgeFollowUp(message, intent, sessionContext);
+        boolean medicalKnowledgeSignal = medicalKnowledgeIntent || knowledgeFollowUp
+            || containsAny(message, MEDICAL_KNOWLEDGE_KEYWORDS);
+        boolean medicalSensitiveFactSignal = containsAny(message, MEDICAL_SENSITIVE_FACT_KEYWORDS)
+            || (containsAny(message, MEDICATION_KEYWORDS)
+                && containsAny(message, MEDICATION_CHANGE_KEYWORDS));
+
+        // pendingQuestions 也包含意图模型生成的澄清问题，并不证明正在补画像。
+        // 明确知识问题或紧接知识问答的指代追问必须先检索，敏感问题仍优先升级。
+        if (medicalKnowledgeSignal && medicalSensitiveFactSignal) {
+            return agent(
+                TaskType.RISK_STRATIFICATION_AND_ESCALATION,
+                reasons(TaskTriggerReason.MEDICAL_SENSITIVE_FACT_QUERY),
+                "命中医疗安全敏感事实问题，升级到 Agent"
+            );
+        }
+        if (medicalKnowledgeSignal
+            && (medicalKnowledgeIntent || knowledgeFollowUp || hasIntent(intent, INTENT_FACT_QUERY) || containsAny(message, SIMPLE_FACT_QUERY_KEYWORDS))) {
+            return direct(TaskTriggerReason.MEDICAL_KNOWLEDGE_QA, "命中医疗知识检索问答信号");
+        }
+
         // 未命中高风险医疗信号时，优先保持画像补全追问流程。
         // 这类消息通常是在回答系统追问，不应该再被升级到医生助手链路。
         if (hasPendingQuestions(sessionContext)) {
@@ -130,25 +153,6 @@ public class TaskTriggerRouter implements PlatformTaskRouter {
             return direct(TaskTriggerReason.CASUAL_CHAT_SIGNAL, "命中寒暄或轻量闲聊信号");
         }
 
-        boolean medicalKnowledgeIntent = hasIntent(intent, INTENT_MEDICAL_KNOWLEDGE_QA);
-        boolean medicalKnowledgeSignal = medicalKnowledgeIntent || containsAny(message, MEDICAL_KNOWLEDGE_KEYWORDS);
-        boolean medicalSensitiveFactSignal = containsAny(message, MEDICAL_SENSITIVE_FACT_KEYWORDS)
-            || (containsAny(message, MEDICATION_KEYWORDS)
-                && containsAny(message, MEDICATION_CHANGE_KEYWORDS));
-
-        // “是什么/解释一下”这类偏事实解释的问题，默认保持 direct chat。
-        // 只有在同时带有明显分析诉求时，才继续往后看是否需要升级。
-        if (medicalKnowledgeSignal && medicalSensitiveFactSignal) {
-            return agent(
-                TaskType.RISK_STRATIFICATION_AND_ESCALATION,
-                reasons(TaskTriggerReason.MEDICAL_SENSITIVE_FACT_QUERY),
-                "命中医疗安全敏感事实问题，升级到 Agent"
-            );
-        }
-        if (medicalKnowledgeSignal
-            && (medicalKnowledgeIntent || hasIntent(intent, INTENT_FACT_QUERY) || containsAny(message, SIMPLE_FACT_QUERY_KEYWORDS))) {
-            return direct(TaskTriggerReason.MEDICAL_KNOWLEDGE_QA, "命中医疗知识检索问答信号");
-        }
         if (hasIntent(intent, INTENT_FACT_QUERY)
             || (containsAny(message, SIMPLE_FACT_QUERY_KEYWORDS) && !hasIntent(intent, INTENT_FOLLOW_UP_TREND_ANALYSIS)
             && !containsAny(message, ANALYSIS_KEYWORDS))) {
@@ -273,6 +277,20 @@ public class TaskTriggerRouter implements PlatformTaskRouter {
             .filter(reason -> reason != null)
             .distinct()
             .toList();
+    }
+
+    private boolean isKnowledgeFollowUp(String message, String intent, SessionContext context) {
+        if (context == null || context.getLastTaskTriggerReasons() == null
+            || !context.getLastTaskTriggerReasons().contains(TaskTriggerReason.MEDICAL_KNOWLEDGE_QA)
+            || List.of(INTENT_CASUAL_CHAT, INTENT_PROFILE_FOLLOW_UP_ANSWER,
+                INTENT_FOLLOW_UP_TREND_ANALYSIS, INTENT_RISK_REVIEW_REQUEST,
+                INTENT_NEXT_ACTION_RECOMMENDATION).contains(intent)
+            || containsAny(message, HUMAN_REVIEW_KEYWORDS)
+            || containsAny(message, List.of("换个话题", "换一个话题", "另一个问题", "无关的问题"))) {
+            return false;
+        }
+        return List.of("那", "这个", "这种", "它", "刚才", "上述", "前面", "再解释", "再介绍")
+            .stream().anyMatch(message::startsWith);
     }
 
     private boolean hasPendingQuestions(SessionContext sessionContext) {

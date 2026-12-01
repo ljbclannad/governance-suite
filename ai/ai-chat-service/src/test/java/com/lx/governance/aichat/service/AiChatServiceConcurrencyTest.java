@@ -299,8 +299,13 @@ class AiChatServiceConcurrencyTest {
                 .thenReturn(SessionContext.builder().conversationId("knowledge-conversation").userIntent("fact_query").build());
         when(medicalKnowledgeQaService.shouldUseKnowledgeQa(any())).thenReturn(true);
         when(medicalKnowledgeQaService.answer(any(), any())).thenReturn(
-                MedicalKnowledgeQaService.QaResult.reply("知识回复", List.of(), false));
+                new MedicalKnowledgeQaService.QaResult("知识回复", List.of(), false, false, null,
+                        new com.lx.governance.aichat.dto.ChatGenerationResult.TokenUsage(10, 5, 15)));
         assertEquals("知识回复", aiChatService.handleChatRequest(request).get(3, TimeUnit.SECONDS).getMessage());
+        verify(quotaService).consumeQuota(eq("customer-1"), eq("knowledge-conversation"), anyString(), eq(10), eq(5));
+        var saved = org.mockito.ArgumentCaptor.forClass(com.lx.governance.aichat.dto.ChatGenerationResult.class);
+        verify(chatAsyncProcessingService).handleChatCompleted(eq(request), saved.capture(), any());
+        assertEquals(15, saved.getValue().getMetadata().resolveTokenUsage().totalTokens());
         Mockito.verifyNoInteractions(layeredMemoryOrchestrator);
     }
 

@@ -211,8 +211,16 @@ ai-chat:
   kb:
     enabled: true
     base-url: ${KNOWLEDGE_BASE_SERVICE_BASE_URL:http://localhost:8103}
+    service-token: ${KB_SERVICE_TOKEN:}
     kb-id: ${AI_CHAT_KB_ID:}
     timeout-ms: 10000
+    generation:
+      timeout-ms: 15000 # 整次模型调用时限，超时取消订阅；不叠加业务重试
+      total-tokens: 8192 # 估算输入与输出预留总预算
+      output-tokens: 1024
+      history-tokens: 700
+      evidence-tokens: 4500
+      max-evidence: 4
   async-backlog-alert:
     enabled: true
     check-interval-ms: 30000
