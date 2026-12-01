@@ -13,6 +13,11 @@ import java.time.LocalDateTime;
 @Data
 @TableName("knowledge_document")
 public class KnowledgeDocument {
+    private Long revision;
+    private Long indexRevision;
+    private String remoteDocumentId;
+    private String reviewStatus;
+    private Boolean invalidated;
 
     @TableId(type = IdType.AUTO)
     private Long id;
@@ -83,7 +88,7 @@ public class KnowledgeDocument {
     private String contentHash;
 
     /**
-     * 状态：UPLOADED/PROCESSING/PARSE_FAILED/SUSPECTED_DUPLICATE/DEDUPLICATED/ACTIVE/ARCHIVED/FAILED
+     * 状态：UPLOADED/PROCESSING/READY/ACTIVE/ARCHIVED/DELETED
      */
     private String status;
 
@@ -96,21 +101,6 @@ public class KnowledgeDocument {
      * 是否归档
      */
     private Boolean isArchived;
-
-    /**
-     * 去重状态
-     */
-    private String duplicateStatus;
-
-    /**
-     * 命中的重复文档
-     */
-    private String duplicateTargetDocId;
-
-    /**
-     * 重复分数
-     */
-    private Double duplicateScore;
 
     /**
      * 切片数量

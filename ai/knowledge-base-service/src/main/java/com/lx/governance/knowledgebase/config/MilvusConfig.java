@@ -11,7 +11,6 @@ import org.springframework.context.annotation.Configuration;
  * Milvus 配置
  */
 @Slf4j
-@Configuration
 public class MilvusConfig {
 
     @Value("${spring.ai.vectorstore.milvus.client.host:localhost}")

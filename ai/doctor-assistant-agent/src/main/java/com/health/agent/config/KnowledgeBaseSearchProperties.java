@@ -10,6 +10,8 @@ public class KnowledgeBaseSearchProperties {
 
     private boolean enabled = true;
 
+    private String serviceToken;
+
     private String baseUrl = "http://localhost:8103";
 
     private String kbId = "medical-default";
@@ -30,7 +32,9 @@ public class KnowledgeBaseSearchProperties {
 
     private String trustLevel = "HIGH";
 
-    private int connectTimeoutSeconds = 5;
+    private int connectTimeoutSeconds = 1;
 
-    private int readTimeoutSeconds = 10;
+    private int readTimeoutSeconds = 3;
+
+    private int callTimeoutMillis = 2500;
 }

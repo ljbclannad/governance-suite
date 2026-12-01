@@ -23,7 +23,6 @@ class HealthKnowledgeServiceTest {
 
     @Test
     void shouldPreferKnowledgeBaseResultsWhenAvailable() throws Exception {
-        HealthKnowledgeMapper mapper = mock(HealthKnowledgeMapper.class);
         KnowledgeBaseClient client = mock(KnowledgeBaseClient.class);
         when(client.isEnabled()).thenReturn(true);
 
@@ -40,7 +39,7 @@ class HealthKnowledgeServiceTest {
                 .thenReturn(List.of(result));
 
         SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
-        HealthKnowledgeService service = new HealthKnowledgeService(mapper, client, new AgentMetrics(meterRegistry));
+        HealthKnowledgeService service = new HealthKnowledgeService(client, new AgentMetrics(meterRegistry));
 
         List<HealthKnowledge> knowledgeList = service.getByTopic("高血压运动", 3);
 
@@ -58,36 +57,20 @@ class HealthKnowledgeServiceTest {
     }
 
     @Test
-    void shouldFallbackToLocalKnowledgeWhenKnowledgeBaseFails() throws Exception {
-        HealthKnowledgeMapper mapper = mock(HealthKnowledgeMapper.class);
+    void shouldReportUnavailableWithoutLocalFallback() throws Exception {
         KnowledgeBaseClient client = mock(KnowledgeBaseClient.class);
         when(client.isEnabled()).thenReturn(true);
-        when(client.searchMedicalKnowledge("减重饮食", 3, null, null, null, null))
-                .thenThrow(new IOException("kb unavailable"));
+        when(client.searchMedicalKnowledge("合成问题", 3, null, null, null, null)).thenThrow(new IOException("unavailable"));
+        HealthKnowledgeService service = new HealthKnowledgeService(client, new AgentMetrics(new SimpleMeterRegistry()));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> service.searchByKeyword("合成问题", 3));
+    }
 
-        HealthKnowledge local = HealthKnowledge.builder()
-                .title("本地减重饮食建议")
-                .content("少糖少油，规律进餐。")
-                .build();
-        when(mapper.searchByKeyword("减重饮食", 3)).thenReturn(List.of(local));
-
-        SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
-        HealthKnowledgeService service = new HealthKnowledgeService(mapper, client, new AgentMetrics(meterRegistry));
-
-        List<HealthKnowledge> knowledgeList = service.searchByKeyword("减重饮食", 3);
-
-        assertFalse(knowledgeList.isEmpty());
-        assertEquals("本地减重饮食建议", knowledgeList.get(0).getTitle());
-        verify(mapper).searchByKeyword("减重饮食", 3);
-        assertEquals(1.0, meterRegistry.get("agent.kb.retrieval.total")
-                .tag("source", "knowledge_base")
-                .tag("outcome", "error")
-                .counter()
-                .count());
-        assertEquals(1.0, meterRegistry.get("agent.kb.retrieval.total")
-                .tag("source", "local_db")
-                .tag("outcome", "hit")
-                .counter()
-                .count());
+    @Test
+    void shouldKeepEmptyResultWithoutLocalFallback() throws Exception {
+        KnowledgeBaseClient client = mock(KnowledgeBaseClient.class);
+        when(client.isEnabled()).thenReturn(true);
+        when(client.searchMedicalKnowledge("合成问题", 3, null, null, null, null)).thenReturn(List.of());
+        HealthKnowledgeService service = new HealthKnowledgeService(client, new AgentMetrics(new SimpleMeterRegistry()));
+        org.junit.jupiter.api.Assertions.assertTrue(service.getByTopic("合成问题", 3).isEmpty());
     }
 }

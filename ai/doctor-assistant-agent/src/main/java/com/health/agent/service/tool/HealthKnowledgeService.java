@@ -5,12 +5,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import com.health.agent.client.KnowledgeBaseClient;
 import com.health.agent.dto.kb.KbSearchResult;
-import com.health.agent.mapper.HealthKnowledgeMapper;
 import com.health.agent.metrics.AgentMetrics;
 import com.health.agent.model.HealthKnowledge;
 
@@ -19,54 +17,38 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 健康知识服务。
- * 优先走 knowledge-base-service，失败或无结果时回退本地 health_knowledge 表。
+ * 仅使用受管知识库；依赖失败通过异常向工具运行时报告。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class HealthKnowledgeService {
 
-    private final HealthKnowledgeMapper healthKnowledgeMapper;
     private final KnowledgeBaseClient knowledgeBaseClient;
     private final AgentMetrics agentMetrics;
 
     /**
      * 根据主题查询健康知识
      */
-    @Cacheable(value = "healthKnowledge", key = "'topic:' + #topic")
     public List<HealthKnowledge> getByTopic(String topic, int limit) {
-        log.info("查询健康知识: topic={}, limit={}", topic, limit);
-        List<HealthKnowledge> knowledgeList = searchKnowledgeBase(topic, limit);
-        if (!knowledgeList.isEmpty()) {
-            return knowledgeList;
-        }
-        List<HealthKnowledge> localResults = healthKnowledgeMapper.findByTopic(topic, limit);
-        recordFallbackRetrieval(localResults.size());
-        return localResults;
+        log.debug("查询健康知识: limit={}", limit);
+        return searchKnowledgeBase(topic, limit);
     }
 
     /**
      * 根据分类查询健康知识
      */
-    @Cacheable(value = "healthKnowledge", key = "'category:' + #category")
     public List<HealthKnowledge> getByCategory(String category, int limit) {
         log.info("查询健康知识: category={}, limit={}", category, limit);
-        return healthKnowledgeMapper.findByCategory(category, limit);
+        return searchKnowledgeBase(category, limit);
     }
 
     /**
      * 全文搜索健康知识
      */
-    @Cacheable(value = "healthKnowledge", key = "'search:' + #keyword")
     public List<HealthKnowledge> searchByKeyword(String keyword, int limit) {
-        log.info("搜索健康知识: keyword={}, limit={}", keyword, limit);
-        List<HealthKnowledge> knowledgeList = searchKnowledgeBase(keyword, limit);
-        if (!knowledgeList.isEmpty()) {
-            return knowledgeList;
-        }
-        List<HealthKnowledge> localResults = healthKnowledgeMapper.searchByKeyword(keyword, limit);
-        recordFallbackRetrieval(localResults.size());
-        return localResults;
+        log.debug("搜索健康知识: limit={}", limit);
+        return searchKnowledgeBase(keyword, limit);
     }
 
     public List<HealthKnowledge> searchMedicalKnowledge(String query, int limit) {
@@ -96,9 +78,10 @@ public class HealthKnowledgeService {
             String applicableScope,
             String trustLevel,
             List<String> sourceTypes) {
-        if (query == null || query.isBlank() || !knowledgeBaseClient.isEnabled()) {
+        if (query == null || query.isBlank()) {
             return List.of();
         }
+        if (!knowledgeBaseClient.isEnabled()) throw new IllegalStateException("医学知识检索未配置，无法取得证据");
         long startNanos = System.nanoTime();
         try {
             List<HealthKnowledge> knowledgeList = knowledgeBaseClient
@@ -111,8 +94,8 @@ public class HealthKnowledgeService {
             return knowledgeList;
         } catch (IOException e) {
             recordKnowledgeRetrieval("knowledge_base", "error", startNanos, 0);
-            log.warn("知识库检索失败，回退本地健康知识: query={}, message={}", query, e.getMessage());
-            return List.of();
+            log.warn("知识库检索失败，证据不可用");
+            throw new IllegalStateException("医学知识检索暂不可用，证据不足", e);
         }
     }
 
@@ -122,13 +105,6 @@ public class HealthKnowledgeService {
         }
         long durationMs = Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L);
         agentMetrics.recordKnowledgeRetrieval(source, outcome, durationMs, resultCount);
-    }
-
-    private void recordFallbackRetrieval(int resultCount) {
-        if (agentMetrics == null) {
-            return;
-        }
-        agentMetrics.recordKnowledgeRetrieval("local_db", resultCount > 0 ? "hit" : "empty", 0L, resultCount);
     }
 
     private HealthKnowledge toHealthKnowledge(KbSearchResult result) {

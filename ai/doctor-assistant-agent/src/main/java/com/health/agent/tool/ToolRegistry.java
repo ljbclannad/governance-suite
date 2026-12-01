@@ -422,22 +422,16 @@ public class ToolRegistry implements AgentToolCatalog {
 
     private Object getHealthKnowledge(Map<String, Object> input) {
         String topic = (String) input.get("topic");
-        log.info("查询健康知识: topic={}", topic);
+        log.debug("查询健康知识");
 
-        // 先尝试精确匹配主题
         List<HealthKnowledge> knowledgeList = healthKnowledgeService.getByTopic(topic, 3);
-
-        // 如果没有结果，尝试全文搜索
-        if (knowledgeList.isEmpty()) {
-            knowledgeList = healthKnowledgeService.searchByKeyword(topic, 3);
-        }
 
         return buildKnowledgeToolOutput("health_knowledge", topic, knowledgeList, "相关健康知识");
     }
 
     private Object searchMedicalKnowledge(Map<String, Object> input) {
         String query = (String) input.get("query");
-        log.info("查询医疗知识: query={}", query);
+        log.debug("查询医疗知识");
         return buildKnowledgeToolOutput(
                 "medical_knowledge",
                 query,
@@ -447,7 +441,7 @@ public class ToolRegistry implements AgentToolCatalog {
 
     private Object searchMedicationGuidance(Map<String, Object> input) {
         String query = (String) input.get("query");
-        log.info("查询用药指导: query={}", query);
+        log.debug("查询用药指导");
         return buildKnowledgeToolOutput(
                 "medication_guidance",
                 query,
@@ -457,7 +451,7 @@ public class ToolRegistry implements AgentToolCatalog {
 
     private Object searchFollowUpProtocol(Map<String, Object> input) {
         String query = (String) input.get("query");
-        log.info("查询随访规范: query={}", query);
+        log.debug("查询随访规范");
         return buildKnowledgeToolOutput(
                 "follow_up_protocol",
                 query,
@@ -467,7 +461,7 @@ public class ToolRegistry implements AgentToolCatalog {
 
     private Object searchRedFlagGuideline(Map<String, Object> input) {
         String query = (String) input.get("query");
-        log.info("查询红旗症状指引: query={}", query);
+        log.debug("查询红旗症状指引");
         return buildKnowledgeToolOutput(
                 "red_flag_guideline",
                 query,
@@ -510,12 +504,6 @@ public class ToolRegistry implements AgentToolCatalog {
                     .data(data)
                     .summary("未找到相关" + knowledgeType)
                     .stateUpdates(Map.of(stateSlot, data))
-                    .evidence(List.of(
-                            ToolEvidence.builder()
-                                    .source("HEALTH_KNOWLEDGE")
-                                    .summary("未找到相关" + knowledgeType)
-                                    .payload(data)
-                                    .build()))
                     .build();
         }
 
@@ -763,10 +751,6 @@ public class ToolRegistry implements AgentToolCatalog {
         String topic = (String) input.get("topic");
         String riskLevel = (String) input.getOrDefault("riskLevel", "LOW");
         List<HealthKnowledge> knowledgeList = healthKnowledgeService.getByTopic(topic, 3);
-        if (knowledgeList.isEmpty()) {
-            knowledgeList = healthKnowledgeService.searchByKeyword(topic, 3);
-        }
-
         List<String> points = new ArrayList<>();
         for (HealthKnowledge knowledge : knowledgeList) {
             points.add(abbreviate(knowledge.getContent(), 80));
@@ -782,7 +766,8 @@ public class ToolRegistry implements AgentToolCatalog {
         data.put("topic", topic);
         data.put("riskLevel", riskLevel);
         data.put("educationPoints", points.stream().limit(5).toList());
-        data.put("evidenceSources", List.of("HEALTH_KNOWLEDGE"));
+        data.put("found", !knowledgeList.isEmpty());
+        data.put("evidenceSources", knowledgeList.isEmpty() ? List.of() : List.of("HEALTH_KNOWLEDGE"));
         data.put("evidence", knowledgeList.stream()
                 .limit(3)
                 .map(k -> {
@@ -795,6 +780,13 @@ public class ToolRegistry implements AgentToolCatalog {
                     return row;
                 })
                 .toList());
+        if (knowledgeList.isEmpty()) {
+            return ToolExecutionOutput.builder()
+                    .data(data)
+                    .summary("未取得知识证据，仅提供通用安全提示")
+                    .stateUpdates(Map.of("patient_education_points", data))
+                    .build();
+        }
         return toolOutput("patient_education_points", data, "已生成患者教育要点", "HEALTH_KNOWLEDGE");
     }
 

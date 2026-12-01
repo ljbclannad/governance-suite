@@ -10,6 +10,9 @@ import java.time.LocalDateTime;
 @Data
 @TableName("knowledge_document_chunk")
 public class KnowledgeDocumentChunk {
+    private String remoteChunkId;
+    private Long indexRevision;
+    private String positions;
 
     @TableId(type = IdType.AUTO)
     private Long id;
@@ -33,12 +36,6 @@ public class KnowledgeDocumentChunk {
     private String applicableScope;
 
     private String trustLevel;
-
-    private Boolean isActive;
-
-    private Boolean isArchived;
-
-    private String duplicateStatus;
 
     private String content;
 

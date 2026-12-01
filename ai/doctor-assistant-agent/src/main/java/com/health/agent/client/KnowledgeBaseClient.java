@@ -2,6 +2,7 @@ package com.health.agent.client;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 import org.springframework.stereotype.Component;
 
@@ -13,7 +14,6 @@ import com.health.agent.dto.kb.KbSearchRequest;
 import com.health.agent.dto.kb.KbSearchResponse;
 import com.health.agent.dto.kb.KbSearchResult;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -23,13 +23,24 @@ import okhttp3.Response;
 
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class KnowledgeBaseClient {
 
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
 
     private final KnowledgeBaseSearchProperties properties;
     private final ObjectMapper objectMapper;
+    private final OkHttpClient client;
+
+    public KnowledgeBaseClient(KnowledgeBaseSearchProperties properties, ObjectMapper objectMapper) {
+        this.properties = properties;
+        this.objectMapper = objectMapper;
+        this.client = new OkHttpClient.Builder()
+                .connectTimeout(properties.getConnectTimeoutSeconds(), TimeUnit.SECONDS)
+                .readTimeout(properties.getReadTimeoutSeconds(), TimeUnit.SECONDS)
+                .callTimeout(properties.getCallTimeoutMillis(), TimeUnit.MILLISECONDS)
+                .retryOnConnectionFailure(false)
+                .build();
+    }
 
     public boolean isEnabled() {
         return properties.isEnabled()
@@ -51,13 +62,8 @@ public class KnowledgeBaseClient {
             String trustLevel,
             List<String> sourceTypes) throws IOException {
         if (!isEnabled()) {
-            return List.of();
+            throw new IOException("knowledge-base-service NOT_CONFIGURED");
         }
-
-        OkHttpClient client = new OkHttpClient.Builder()
-                .connectTimeout(properties.getConnectTimeoutSeconds(), java.util.concurrent.TimeUnit.SECONDS)
-                .readTimeout(properties.getReadTimeoutSeconds(), java.util.concurrent.TimeUnit.SECONDS)
-                .build();
 
         KbSearchRequest request = new KbSearchRequest();
         request.setQuery(query);
@@ -78,10 +84,13 @@ public class KnowledgeBaseClient {
 
         String url = properties.getBaseUrl() + "/api/kb/" + properties.getKbId() + "/search";
         String body = objectMapper.writeValueAsString(request);
-        Request httpRequest = new Request.Builder()
+        Request.Builder httpRequestBuilder = new Request.Builder()
                 .url(url)
-                .post(RequestBody.create(body, JSON))
-                .build();
+                .post(RequestBody.create(body, JSON));
+        if (properties.getServiceToken() != null && !properties.getServiceToken().isBlank()) {
+            httpRequestBuilder.header("X-KB-Service-Token", properties.getServiceToken());
+        }
+        Request httpRequest = httpRequestBuilder.build();
 
         try (Response response = client.newCall(httpRequest).execute()) {
             if (!response.isSuccessful() || response.body() == null) {
@@ -93,12 +102,16 @@ public class KnowledgeBaseClient {
                     new TypeReference<KbApiResponse<KbSearchResponse>>() {
                     });
             if (apiResponse == null || !apiResponse.isSuccess() || apiResponse.getData() == null) {
-                String message = apiResponse != null ? apiResponse.getMessage() : "empty response";
-                throw new IOException("knowledge-base-service returned failure: " + message);
+                throw new IOException("knowledge-base-service INVALID_RESPONSE");
             }
-            return apiResponse.getData().getResults() != null ? apiResponse.getData().getResults() : List.of();
+            KbSearchResponse data = apiResponse.getData();
+            if (!Boolean.TRUE.equals(data.getSuccess()) || data.getRetrievalStatus() == null
+                    || !List.of("HIT", "EMPTY", "NO_PUBLISHED_EVIDENCE").contains(data.getRetrievalStatus())
+                    || data.getResults() == null)
+                throw new IOException("knowledge-base-service retrieval unavailable: " + data.getRetrievalStatus());
+            return data.getResults();
         } catch (IOException e) {
-            log.warn("调用 knowledge-base-service 失败: query={}, message={}", query, e.getMessage());
+            log.warn("调用 knowledge-base-service 失败: errorType={}", e.getClass().getSimpleName());
             throw e;
         }
     }

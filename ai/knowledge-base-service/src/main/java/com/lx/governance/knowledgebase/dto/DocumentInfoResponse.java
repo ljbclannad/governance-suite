@@ -9,6 +9,10 @@ import java.time.LocalDateTime;
  */
 @Data
 public class DocumentInfoResponse {
+    private Long revision;
+    private Long indexRevision;
+    private String reviewStatus;
+    private Boolean invalidated;
 
     private String docId;
     private String kbId;
@@ -25,9 +29,6 @@ public class DocumentInfoResponse {
     private String status;
     private Boolean isActive;
     private Boolean isArchived;
-    private String duplicateStatus;
-    private String duplicateTargetDocId;
-    private Double duplicateScore;
     private Integer chunkCount;
     private String processingStage;
     private Integer processingProgress;

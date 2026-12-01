@@ -106,6 +106,7 @@ agent:
 doctor:
   agent:
     knowledge-base:
+      service-token: ${KB_SERVICE_TOKEN:}
       enabled: true
       base-url: http://localhost:8103
       kb-id: medical-default
@@ -117,8 +118,9 @@ doctor:
       business-domain: medical
       applicable-scope: doctor_assistant
       trust-level: HIGH
-      connect-timeout-seconds: 5
-      read-timeout-seconds: 10
+      connect-timeout-seconds: 1
+      read-timeout-seconds: 3
+      call-timeout-millis: 2500
     platform:
       workflow-id: doctor-patient-task-v1
       platform-agent-id: doctor-assistant-agent

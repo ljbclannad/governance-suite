@@ -46,14 +46,7 @@
         <!-- Spring AI Milvus -->
         <dependency>
             <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-milvus-store-spring-boot-starter</artifactId>
-        </dependency>
-
-        <!-- Spring AI Dashscope (for Qwen Embedding) -->
-        <dependency>
-            <groupId>com.alibaba.cloud.ai</groupId>
-            <artifactId>spring-ai-alibaba-starter</artifactId>
-            <version>1.0.0-M2</version>
+            <artifactId>spring-ai-milvus-store</artifactId>
         </dependency>
 
         <!-- MyBatis Plus -->
@@ -116,6 +109,9 @@
             <artifactId>lombok</artifactId>
             <optional>true</optional>
         </dependency>
+
+        <!-- 离线事务及恢复测试 -->
+        <dependency><groupId>com.h2database</groupId><artifactId>h2</artifactId><scope>test</scope></dependency>
 
         <!-- Test Dependencies -->
         <dependency>

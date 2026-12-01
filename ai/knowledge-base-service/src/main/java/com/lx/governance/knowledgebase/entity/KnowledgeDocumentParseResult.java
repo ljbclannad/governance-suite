@@ -15,20 +15,9 @@ public class KnowledgeDocumentParseResult {
     private Long id;
 
     private String docId;
+    private Long indexRevision;
 
     private String parseStatus;
-
-    private String summary;
-
-    private String keywords;
-
-    private String suggestedTags;
-
-    private String extendedMetadata;
-
-    private String semanticDedupResult;
-
-    private String parseErrorMessage;
 
     private LocalDateTime processedAt;
 

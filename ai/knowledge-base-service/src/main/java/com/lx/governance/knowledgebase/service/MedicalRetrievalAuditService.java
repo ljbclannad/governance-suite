@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,20 +44,20 @@ public class MedicalRetrievalAuditService {
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("timestamp", LocalDateTime.now().toString());
             payload.put("kbId", kbId);
-            payload.put("query", request != null ? request.getQuery() : null);
+            payload.put("queryLength", request != null && request.getQuery() != null ? request.getQuery().length() : 0);
             payload.put("retrievalProfile", request != null ? request.getRetrievalProfile() : null);
             payload.put("trustLevel", request != null ? request.getTrustLevel() : null);
             payload.put("resultCount", results != null ? results.size() : 0);
             payload.put("results", summarizeResults(results));
-            payload.put("finalAnswer", answer);
+
             payload.put("escalatedToAgent", escalatedToAgent);
             payload.put("escalationReason", escalationReason);
             Files.writeString(
                     logFile,
                     objectMapper.writeValueAsString(payload) + System.lineSeparator(),
                     StandardCharsets.UTF_8,
-                    java.nio.file.StandardOpenOption.CREATE,
-                    java.nio.file.StandardOpenOption.APPEND);
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.APPEND);
         } catch (IOException e) {
             log.warn("记录检索审计日志失败: {}", e.getMessage());
         }

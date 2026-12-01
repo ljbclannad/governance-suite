@@ -2,7 +2,6 @@ package com.lx.governance.knowledgebase.service;
 
 import com.lx.governance.knowledgebase.dto.SemanticDedupResult;
 import com.lx.governance.knowledgebase.entity.KnowledgeDocument;
-import com.lx.governance.knowledgebase.entity.KnowledgeDocumentParseResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -17,7 +16,6 @@ class DocumentSemanticDedupServiceTest {
     @Test
     void detectDuplicateReturnsMatchedActiveDocument() {
         DocumentService documentService = mock(DocumentService.class);
-        DocumentParseResultService parseResultService = mock(DocumentParseResultService.class);
         DeepSeekKnowledgeService deepSeekKnowledgeService = mock(DeepSeekKnowledgeService.class);
 
         KnowledgeDocument current = new KnowledgeDocument();
@@ -34,10 +32,6 @@ class DocumentSemanticDedupServiceTest {
         candidate.setTags("高血压,治疗");
         candidate.setBusinessDomain("medical");
 
-        KnowledgeDocumentParseResult parseResult = new KnowledgeDocumentParseResult();
-        parseResult.setDocId("doc_old");
-        parseResult.setSummary("高血压治疗标准方案");
-
         SemanticDedupResult dedupResult = new SemanticDedupResult();
         dedupResult.setDuplicate(true);
         dedupResult.setScore(0.95);
@@ -45,11 +39,10 @@ class DocumentSemanticDedupServiceTest {
 
         when(deepSeekKnowledgeService.isConfigured()).thenReturn(true);
         when(documentService.listActiveByKbId("kb_001", "doc_current", 10)).thenReturn(List.of(candidate));
-        when(parseResultService.getByDocId("doc_old")).thenReturn(parseResult);
-        when(deepSeekKnowledgeService.detectDuplicate(current, "当前摘要", candidate, "高血压治疗标准方案"))
+        when(deepSeekKnowledgeService.detectDuplicate(current, "当前摘要", candidate, "高血压规范治疗"))
                 .thenReturn(dedupResult);
 
-        DocumentSemanticDedupService service = new DocumentSemanticDedupService(documentService, parseResultService, deepSeekKnowledgeService);
+        DocumentSemanticDedupService service = new DocumentSemanticDedupService(documentService, deepSeekKnowledgeService);
         ReflectionTestUtils.setField(service, "semanticDedupThreshold", 0.9);
 
         SemanticDedupResult result = service.detectDuplicate(current, "当前摘要");

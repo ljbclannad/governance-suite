@@ -268,7 +268,7 @@ public class DocumentController {
             BeanUtils.copyProperties(document, response);
             return ApiResponse.ok(response, null);
         } catch (IllegalArgumentException e) {
-            return ApiResponse.fail("DOC_NOT_FOUND", e.getMessage(), null);
+            return ApiResponse.fail("INVALID_STATE", e.getMessage(), null);
         } catch (Exception e) {
             log.error("审核文档失败: kbId={}, docId={}", kbId, docId, e);
             return ApiResponse.fail("DOC_REVIEW_FAILED", "审核文档失败: " + e.getMessage(), null);
@@ -286,7 +286,7 @@ public class DocumentController {
             BeanUtils.copyProperties(document, response);
             return ApiResponse.ok(response, null);
         } catch (IllegalArgumentException e) {
-            return ApiResponse.fail("DOC_NOT_FOUND", e.getMessage(), null);
+            return ApiResponse.fail("INVALID_STATE", e.getMessage(), null);
         } catch (Exception e) {
             log.error("失效文档失败: kbId={}, docId={}", kbId, docId, e);
             return ApiResponse.fail("DOC_INVALIDATE_FAILED", "失效文档失败: " + e.getMessage(), null);

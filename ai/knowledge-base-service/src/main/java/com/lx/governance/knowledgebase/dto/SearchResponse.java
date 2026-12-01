@@ -15,6 +15,10 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class SearchResponse {
+    private String retrievalStatus;
+    private String backend;
+    private String degradedReason;
+
 
     private Boolean success;
     private List<SearchResult> results;

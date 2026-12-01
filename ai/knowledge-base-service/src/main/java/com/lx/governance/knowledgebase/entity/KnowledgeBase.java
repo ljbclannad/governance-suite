@@ -13,6 +13,10 @@ import java.time.LocalDateTime;
 @Data
 @TableName("knowledge_base")
 public class KnowledgeBase {
+    private String requestKey;
+    private String datasetId;
+    private String syncStatus;
+    private String syncError;
 
     @TableId(type = IdType.AUTO)
     private Long id;
@@ -31,31 +35,6 @@ public class KnowledgeBase {
      * 描述
      */
     private String description;
-
-    /**
-     * 切片大小
-     */
-    private Integer chunkSize;
-
-    /**
-     * 重叠大小
-     */
-    private Integer chunkOverlap;
-
-    /**
-     * 语义相似度阈值
-     */
-    private Double semanticThreshold;
-
-    /**
-     * Milvus collection 名称
-     */
-    private String milvusCollection;
-
-    /**
-     * 向量维度
-     */
-    private Integer embeddingDimension;
 
     /**
      * 状态：ACTIVE/DELETED

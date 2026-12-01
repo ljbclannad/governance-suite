@@ -62,7 +62,10 @@ class HighRiskFollowUpIntegrationTest {
             var jdbc = new JdbcTemplate(ds);
             String schema = Files.readString(Path.of("sql/schema.sql"));
             for (String name : List.of("agent_session", "agent_pending_task", "agent_execution_log", "agent_follow_up_reminder", "agent_run_outcome")) {
-                int start = schema.indexOf("CREATE TABLE " + (name.equals("agent_follow_up_reminder") ? "IF NOT EXISTS " : "") + name + " (");
+                int start = schema.indexOf("CREATE TABLE " + name + " (");
+                if (start < 0) {
+                    throw new IllegalStateException("初始化脚本缺少表定义：" + name);
+                }
                 String ddl = schema.substring(start, schema.indexOf(';', start));
                 if (url.startsWith("jdbc:h2:")) {
                     // H2 的索引名属于整个库，JSON 参数的 JDBC 字符串绑定也与 MySQL 不同。

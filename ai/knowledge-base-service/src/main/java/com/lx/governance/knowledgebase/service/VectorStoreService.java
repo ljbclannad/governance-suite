@@ -25,7 +25,6 @@ import java.util.stream.Collectors;
  * 使用 Spring AI MilvusVectorStore 进行向量存储和检索
  */
 @Slf4j
-@Service
 public class VectorStoreService {
 
     @Value("${spring.ai.vectorstore.milvus.client.host:localhost}")

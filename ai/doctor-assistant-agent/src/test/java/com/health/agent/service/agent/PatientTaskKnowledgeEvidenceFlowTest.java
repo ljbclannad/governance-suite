@@ -107,9 +107,7 @@ class PatientTaskKnowledgeEvidenceFlowTest {
         when(knowledgeBaseClient.searchMedicalKnowledge("高血压运动", 3, null, null, null, null))
                 .thenReturn(List.of(kbResult));
 
-        HealthKnowledgeService healthKnowledgeService = new HealthKnowledgeService(
-                healthKnowledgeMapper,
-                knowledgeBaseClient,
+        HealthKnowledgeService healthKnowledgeService = new HealthKnowledgeService(knowledgeBaseClient,
                 new AgentMetrics(new SimpleMeterRegistry()));
 
         ToolRegistry toolRegistry = new ToolRegistry(new DoctorToolDefinitionRegistry());

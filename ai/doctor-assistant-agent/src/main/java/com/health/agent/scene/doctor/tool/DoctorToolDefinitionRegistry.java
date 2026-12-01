@@ -3,6 +3,7 @@ package com.health.agent.scene.doctor.tool;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -139,13 +140,18 @@ public class DoctorToolDefinitionRegistry extends InMemoryPlatformToolRegistry {
                 .riskLevel(riskLevel != null ? riskLevel.name() : "UNKNOWN")
                 .owner("doctor-assistant-agent")
                 .timeoutMs(defaultTimeoutMs(riskLevel))
-                .retryPolicy(defaultRetryPolicy(riskLevel))
+                .retryPolicy(isKnowledgeTool(name) ? ToolRetryPolicy.noRetry() : defaultRetryPolicy(riskLevel))
                 .idempotencyPolicy(defaultIdempotencyPolicy(name))
                 .auditEnabled(true)
                 .qpsLimit(defaultQpsLimit(riskLevel))
                 .circuitBreakerFailureThreshold(defaultCircuitBreakerFailureThreshold(riskLevel))
                 .circuitOpenMillis(defaultCircuitOpenMillis(riskLevel))
                 .build());
+    }
+
+    private boolean isKnowledgeTool(String name) {
+        return Set.of("get_health_knowledge", "search_medical_knowledge", "search_medication_guidance",
+                "search_follow_up_protocol", "search_red_flag_guideline", "generate_patient_education_points").contains(name);
     }
 
     private long defaultTimeoutMs(ToolRiskLevel riskLevel) {
@@ -171,6 +177,10 @@ public class DoctorToolDefinitionRegistry extends InMemoryPlatformToolRegistry {
     }
 
     private ToolIdempotencyPolicy defaultIdempotencyPolicy(String toolName) {
+        if (isKnowledgeTool(toolName)) {
+            // 知识证据取决于当前发布状态，不能重放进程中缓存的旧结果。
+            return ToolIdempotencyPolicy.CONDITIONAL;
+        }
         return switch (toolName) {
             case "send_reminder", "create_follow_up_task", "send_health_report",
                     "draft_weight_management_plan", "recommend_medical_review" ->

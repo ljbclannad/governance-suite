@@ -52,7 +52,7 @@ public class MedicalRetrievalProfileService {
                 if (isBlank(request.getApplicableScope())) {
                     request.setApplicableScope("patient_education");
                 }
-                addDocumentTypeIfAbsent(request, "患教材料");
+                applyDefaultDocumentTypes(request, List.of("患教材料", "指南", "共识"));
                 if (isBlank(request.getTrustLevel())) {
                     request.setTrustLevel("MEDIUM");
                 }
@@ -61,21 +61,19 @@ public class MedicalRetrievalProfileService {
                 if (isBlank(request.getApplicableScope())) {
                     request.setApplicableScope("doctor_assistant");
                 }
-                addDocumentTypeIfAbsent(request, "SOP");
-                addDocumentTypeIfAbsent(request, "指南");
-                addDocumentTypeIfAbsent(request, "共识");
+                applyDefaultDocumentTypes(request, List.of("SOP", "指南", "共识"));
                 if (isBlank(request.getTrustLevel())) {
                     request.setTrustLevel("HIGH");
                 }
             }
             case "medication" -> {
-                addDocumentTypeIfAbsent(request, "药品说明");
+                applyDefaultDocumentTypes(request, List.of("药品说明", "指南"));
                 if (isBlank(request.getTrustLevel())) {
                     request.setTrustLevel("HIGH");
                 }
             }
             case "risk_triage" -> {
-                addDocumentTypeIfAbsent(request, "风险预警规则");
+                applyDefaultDocumentTypes(request, List.of("风险预警规则", "指南"));
                 if (isBlank(request.getTrustLevel())) {
                     request.setTrustLevel("HIGH");
                 }
@@ -112,21 +110,20 @@ public class MedicalRetrievalProfileService {
             return;
         }
         values.stream()
-                .map(value -> value == null ? null : normalizer.apply(value))
+                .map(value -> {
+                    if (value == null) return null;
+                    String normalized = normalizer.apply(value);
+                    return normalized != null ? normalized : value.trim();
+                })
                 .filter(value -> value != null && !value.isBlank())
                 .map(value -> prefix + value)
                 .forEach(tags::add);
     }
 
-    private void addDocumentTypeIfAbsent(SearchRequest request, String documentType) {
-        List<String> documentTypes = request.getDocumentTypes() != null
-                ? new ArrayList<>(request.getDocumentTypes())
-                : new ArrayList<>();
-        String normalized = metadataNormalizer.normalizeDocumentType(documentType);
-        if (normalized != null && !documentTypes.contains(normalized)) {
-            documentTypes.add(normalized);
+    private void applyDefaultDocumentTypes(SearchRequest request, List<String> documentTypes) {
+        if (request.getDocumentTypes() == null || request.getDocumentTypes().isEmpty()) {
+            request.setDocumentTypes(new ArrayList<>(documentTypes));
         }
-        request.setDocumentTypes(documentTypes);
     }
 
     private boolean matchesPublishDateFrom(SearchResult result, LocalDate publishDateFrom) {

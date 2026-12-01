@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import java.util.List;
 
 import com.lx.governance.agentplatform.model.ToolDefinition;
 import com.lx.governance.agentplatform.model.ToolIdempotencyPolicy;
@@ -33,5 +34,16 @@ class DoctorToolDefinitionRegistryTest {
 
         assertTrue(registry.listToolDescriptors().stream()
                 .anyMatch(descriptor -> "recommend_medical_review".equals(descriptor.getToolName())));
+    }
+    @Test
+    void knowledgeToolsHaveOneAttemptWithinTheirTimeBudget() {
+        var registry = new DoctorToolDefinitionRegistry();
+        for (String name : List.of("get_health_knowledge", "search_medical_knowledge", "search_medication_guidance",
+                "search_follow_up_protocol", "search_red_flag_guideline", "generate_patient_education_points")) {
+            var definition = registry.findDefinition(name).orElseThrow();
+            assertEquals(ToolIdempotencyPolicy.CONDITIONAL, definition.getIdempotencyPolicy());
+            assertEquals(1, definition.getRetryPolicy().getMaxAttempts());
+            assertEquals(3000L, definition.getTimeoutMs());
+        }
     }
 }

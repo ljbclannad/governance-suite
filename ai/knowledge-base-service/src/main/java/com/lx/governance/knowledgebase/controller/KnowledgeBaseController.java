@@ -6,6 +6,9 @@ import com.lx.governance.knowledgebase.dto.KnowledgeBaseResponse;
 import com.lx.governance.knowledgebase.entity.KnowledgeBase;
 import com.lx.governance.knowledgebase.service.KnowledgeBaseService;
 import lombok.RequiredArgsConstructor;
+import com.lx.governance.knowledgebase.ragflow.RagflowStore;
+import com.lx.governance.knowledgebase.ragflow.SyncJob;
+import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.validation.annotation.Validated;
@@ -21,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 public class KnowledgeBaseController {
 
     private final KnowledgeBaseService knowledgeBaseService;
+    private final RagflowStore store;
 
     /**
      * 创建知识库
@@ -31,14 +35,7 @@ public class KnowledgeBaseController {
 
         log.info("创建知识库请求: {}", request.getName());
 
-        KnowledgeBase kb = knowledgeBaseService.createKnowledgeBase(
-                request.getName(),
-                request.getDescription(),
-                request.getChunkSize(),
-                request.getChunkOverlap(),
-                request.getSemanticThreshold(),
-                request.getCreatedBy()
-        );
+        KnowledgeBase kb = knowledgeBaseService.createKnowledgeBase(request);
 
         KnowledgeBaseResponse response = new KnowledgeBaseResponse();
         BeanUtils.copyProperties(kb, response);
@@ -72,6 +69,17 @@ public class KnowledgeBaseController {
         log.info("删除知识库: {}", kbId);
 
         knowledgeBaseService.deleteKnowledgeBase(kbId);
+        return ApiResponse.ok(null, null);
+    }
+    @GetMapping("/{kbId}/sync-jobs")
+    public ApiResponse<List<SyncJob>> syncJobs(@PathVariable String kbId) {
+        return ApiResponse.ok(store.jobs(kbId), null);
+    }
+
+    @PostMapping("/{kbId}/sync-jobs/{jobId}/retry")
+    public ApiResponse<Void> retry(@PathVariable String kbId, @PathVariable long jobId,
+                                  @RequestParam(defaultValue = "false") boolean confirmRemoteAbsent) {
+        store.retry(kbId, jobId, confirmRemoteAbsent);
         return ApiResponse.ok(null, null);
     }
 }

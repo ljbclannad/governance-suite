@@ -9,15 +9,15 @@ import java.time.LocalDateTime;
  */
 @Data
 public class KnowledgeBaseResponse {
+    private String requestKey;
+    private String datasetId;
+    private String syncStatus;
+    private String syncError;
+
 
     private String kbId;
     private String name;
     private String description;
-    private Integer chunkSize;
-    private Integer chunkOverlap;
-    private Double semanticThreshold;
-    private String milvusCollection;
-    private Integer embeddingDimension;
     private String status;
     private Integer documentCount;
     private Integer chunkCount;

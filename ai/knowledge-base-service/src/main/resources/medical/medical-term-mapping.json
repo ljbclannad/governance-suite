@@ -1,0 +1,22 @@
+{
+  "diseaseAliases": {
+    "高血压": ["血压高", "hypertension"],
+    "2型糖尿病": ["二型糖尿病", "糖尿病2型", "type 2 diabetes"],
+    "肥胖": ["obesity", "超重肥胖"]
+  },
+  "medicationAliases": {
+    "二甲双胍": ["格华止", "metformin"],
+    "缬沙坦": ["代文", "valsartan"],
+    "氨氯地平": ["amlodipine"]
+  },
+  "labTestAliases": {
+    "糖化血红蛋白": ["糖化", "hba1c", "HbA1c"],
+    "空腹血糖": ["fpg", "fasting glucose"],
+    "低密度脂蛋白胆固醇": ["ldl-c", "低密度胆固醇"]
+  },
+  "symptomAliases": {
+    "胸痛": ["胸口疼", "chest pain"],
+    "头晕": ["眩晕", "头昏"],
+    "呼吸困难": ["气喘", "喘不上气"]
+  }
+}

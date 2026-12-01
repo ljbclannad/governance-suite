@@ -67,4 +67,17 @@ class MedicalRetrievalProfileServiceTest {
         assertEquals(1, filtered.size());
         assertEquals("chunk-new", filtered.get(0).getChunkId());
     }
+    @Test
+    void explicitDocumentTypesAreNotWidenedAndUnknownFiltersAreNotDropped() {
+        var service = new MedicalRetrievalProfileService(new MedicalMetadataNormalizer());
+        var request = new SearchRequest();
+        request.setRetrievalProfile("doctor_workflow");
+        request.setDocumentTypes(List.of("guideline"));
+        request.setDiseases(List.of("合成自定义疾病"));
+        var result = service.applyProfile(request);
+        assertEquals(List.of("guideline"), result.getDocumentTypes());
+        assertTrue(result.getTags().contains("disease:合成自定义疾病"));
+        assertTrue(result.getTags().contains("doc_type:指南"));
+        org.junit.jupiter.api.Assertions.assertFalse(result.getTags().contains("doc_type:SOP"));
+    }
 }
