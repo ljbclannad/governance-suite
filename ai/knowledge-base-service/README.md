@@ -122,13 +122,13 @@ curl -X POST 'http://localhost:8103/api/kb/<kbId>/search' \
 
 外层 `ApiResponse` 表示业务入口成功处理了请求；调用方必须同时检查内层 `success` 和 `retrievalStatus`。返回 `backend=ragflow`、安全的 `degradedReason` 以及本地 `docId`／`chunkId`；`metadata` 包含索引修订、原文位置、远端原始评分和分数类型。位置以远端原始 JSON 表达，缺失时为 null。最终 `score` 包含本地规则调整，不是正确率。
 
-最终证据正文默认总计不超过 6000 字符，截断时标记 `metadata.truncated`；这是保守的长度约束，调用方仍须计入自己的上下文 Token 预算。过滤后不足 TopK 时直接返回现有可靠结果，不无限补召回。
+最终证据正文默认总计不超过 6000 字符。超过剩余预算的片段整段跳过，继续尝试其余候选，绝不从中间截断表格、单位、条件或例外；全部无法装入时返回 `EMPTY`，`degradedReason=EVIDENCE_EXCEEDS_CONTEXT_BUDGET`。调用方仍须计入自己的上下文 Token 预算。`diversifyDocuments=true` 时优先保留不同本地文档的完整候选，再按原排序补齐；默认 false，不增加远端调用，也不能补回未进入候选集的证据。过滤后不足 TopK 时返回现有可靠结果，不无限补召回。
 
 ## 超时、日志与测试
 
 远端检索默认单次 2 秒；离线 HTTP／一次分页遍历预算 30 秒，解析等待预算 2 小时。医生 HTTP 总时限 2.5 秒，知识工具 3 秒且单次执行；禁止工具层和客户端叠加重试。数据库与完整请求耗时仍需真实环境实测，这些配置不等于已验证的端到端 SLA。
 
-指标：`kb.ragflow.search.total`、`kb.ragflow.search.duration`、`kb.ragflow.filtered.total`。检索审计只记录查询长度、证据身份和来源，不写完整患者查询或回答。同步任务本身保留失败阶段、错误分类和执行次数。
+指标：`kb.ragflow.search.total`、`kb.ragflow.search.duration`、`kb.ragflow.filtered.total`、`kb.ragflow.context.skipped{reason=whole_chunk_budget}`。检索审计只记录查询长度、证据身份和来源，不写完整患者查询或回答。同步任务本身保留失败阶段、错误分类和执行次数。
 
 ```bash
 mvn -f ai/knowledge-base-service/pom.xml test
@@ -208,3 +208,25 @@ python3 ai/scripts/run_java_acceptance.py --suite knowledge-recovery
 2026-12-01 已使用本机隔离 MySQL、独立 Java 应用、合成资料和真实 RAGFlow 完成契约验收，覆盖鉴权、HTTP／业务错误、上传解析、片段分页、审核发布及撤销；结果和保留资源见[验收记录](../ragflow/RAGFlow真实接口契约验收记录.md)。
 
 此次真实 PoC 编排脚本及其 Python 测试现已按用户要求删除，报告与 Java 定向测试保留。数据库、启动、HTTP 链路及进程恢复的核心入口 `python3 ai/scripts/run_java_acceptance.py` 继续保留，范围和命令见[工具说明](../scripts/README.md)及[测试分层](../人工智能服务测试分层.md)。这些核心入口使用 RAGFlow 替身，不能替代新的真实环境联调。
+
+## 来源元数据与校正版导入
+
+上传 `POST /api/kb/{kbId}/documents` 在 multipart 中增加可选 `sourceMetadata` JSON 字符串。标题沿用 `title`，审核状态沿用本地治理字段；不要求兼容旧系统。示例（均为合成值）：
+
+```json
+{"publisher":"合成发布机构","version":"2025","publishDate":"2025-07","pageStart":4,"pageEnd":4,"section":"表1 分级标准","contentType":"表格","populations":["成人"],"originalFile":"original.pdf","originalSha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+```
+
+- `publisher` 为发布机构；`version` 为原资料版本；`publishDate` 支持 `yyyy`、`yyyy-MM`、`yyyy-MM-dd`，只填写原始资料可证实的精度。
+- `pageStart`、`pageEnd` 同时提供，采用原始 PDF 从 1 开始的物理页码，不能混用印刷页码、校正版页码或 RAGFlow 坐标；起始页不能大于结束页。`section` 记录原文章节或表图名称。整份 PDF 不应填成某个特定片段的页码。
+- `contentType` 允许正文、表格、流程图、目录、参考文献、混合；`populations` 为人群数组。内容类型按导入单元标记；混合 PDF 不会自动获得逐片段分类。`originalFile`、`originalSha256` 用于回查校正版对应的原件，平台不会据此推断内容正确。
+- 未知字段、重复 JSON 键、尾随载荷、错误类型、无效日期、越界页码以及上传者自报 `reviewStatus` 会被拒绝。未提供的信息留空，不由模型补猜。整个 JSON 上限 8000 字符。
+- 本地批量 manifest 的 `documents[].sourceMetadata` 使用 JSON 对象，经相同校验传入上传链路；仍需单独审核，不自动批准资料。
+
+资料元数据写入 `knowledge_document.source_metadata`，详情接口返回规范化 JSON 字符串。同步任务在解析前对已绑定的远端文档调用 `PATCH .../documents/{document_id}` 写入 `meta_fields`；失败沿用原任务重试，不创建第二份文档。远端字段是上传时的来源快照，不携带本地审核状态。治理接口后来更正的版本、发布日期，以本地返回值为准，不把远端快照当作当前发布权限。[接口依据](https://ragflow.io/docs/v1.0.0/http_api_reference)
+
+检索请求支持 `publisher`、`section` 精确匹配，`contentTypes` 同字段 OR；与其他过滤字段 AND。既有 `populations`、`version`、`publishDateFrom` 继续使用本地标签过滤。只有完整发布日期参与 `publishDateFrom` 比较；仅有年或年月时不猜测具体日期，因此不会通过该日期下限筛选。空白名单不会向远端发起全库查询。
+
+检索结果的 `metadata.sourceMetadata` 是对象，包含上述来源事实及服务端补充的 `title`、当前 `reviewStatus`。患者回答证据卡的 `sourceMetadata`、医生工具结果的 `metadata.sourceMetadata` 保留这些字段；患者生成提示词中的来源信息计入原有 Token 预算。元数据不替代正文证据，也不会使未审核、已撤销或修订不一致的文档变为可引用。
+
+本次按全新环境修改 [模块初始化 SQL](src/main/resources/db/init_kb_service.sql) 并生成 [AI 总入口](../init-databases.sql)，无旧版本增量迁移脚本。隔离校正版、真实接口与检索结果见[解析修复及元数据验收](../ragflow/RAGFlow解析修复与元数据验收记录.md)。

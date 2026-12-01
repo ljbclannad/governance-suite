@@ -180,6 +180,7 @@ class ToolRegistryTest {
             .category("EXERCISE")
             .content("建议每周进行中等强度有氧运动。")
             .source("kb")
+            .metadata(Map.of("sourceMetadata",Map.of("publisher","合成机构","pageStart",4)))
             .trustLevel("HIGH")
             .hitReason("hybrid")
             .score(0.91)
@@ -254,6 +255,7 @@ class ToolRegistryTest {
         List<?> knowledgeRows = assertInstanceOf(List.class, knowledgeOutput.getData());
         Map<?, ?> firstKnowledge = assertInstanceOf(Map.class, knowledgeRows.get(0));
         assertEquals("HIGH", firstKnowledge.get("trustLevel"));
+        assertEquals(kbKnowledge.getMetadata(),firstKnowledge.get("metadata"));
         assertEquals("hybrid", firstKnowledge.get("hitReason"));
         assertNotNull(firstKnowledge.get("score"));
 
@@ -263,6 +265,7 @@ class ToolRegistryTest {
         );
         Map<?, ?> educationData = assertInstanceOf(Map.class, educationOutput.getData());
         assertTrue(educationData.containsKey("evidence"));
+        assertEquals(kbKnowledge.getMetadata(), ((Map<?, ?>)((List<?>)educationData.get("evidence")).get(0)).get("metadata"));
 
         ToolExecutionOutput medicalKnowledgeOutput = assertInstanceOf(
             ToolExecutionOutput.class,

@@ -55,6 +55,15 @@ public class SearchRequest {
      */
     private String titleKeyword;
 
+    private String publisher;
+
+    private String section;
+
+    private List<String> contentTypes;
+
+    /** 显式开启时，优先保留不同文档的完整证据；不增加远端调用。 */
+    private Boolean diversifyDocuments = false;
+
     private List<String> tags;
 
     private String retrievalProfile;

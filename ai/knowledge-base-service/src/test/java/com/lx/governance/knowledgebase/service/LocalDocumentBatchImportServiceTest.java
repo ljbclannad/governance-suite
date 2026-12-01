@@ -35,6 +35,7 @@ class LocalDocumentBatchImportServiceTest {
                     {
                       "path": "hypertension-guide.md",
                       "title": "高血压运动管理",
+                      "sourceMetadata": {"publisher":"合成机构", "pageStart":2, "pageEnd":2, "contentType":"正文"},
                       "tags": ["慢病管理", "运动"],
                       "businessDomain": "chronic_disease",
                       "source": "seed_library",
@@ -79,6 +80,7 @@ class LocalDocumentBatchImportServiceTest {
         verify(processingService).uploadDocument(eq("kb-001"), captor.capture());
         UploadDocumentRequest upload = captor.getValue();
         assertEquals("高血压运动管理", upload.getTitle());
+        assertEquals("合成机构", new ObjectMapper().readTree(upload.getSourceMetadata()).path("publisher").asText());
         assertTrue(upload.getTags().contains("doc_type:指南"));
         assertTrue(upload.getTags().contains("disease:高血压"));
         assertEquals("chronic_disease", upload.getBusinessDomain());

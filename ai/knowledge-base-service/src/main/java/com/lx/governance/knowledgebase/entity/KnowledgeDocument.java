@@ -37,6 +37,9 @@ public class KnowledgeDocument {
      */
     private String title;
 
+    /** 经过字段校验的来源元数据 JSON；审核状态由治理接口维护。 */
+    private String sourceMetadata;
+
     /**
      * 标签，逗号分隔
      */

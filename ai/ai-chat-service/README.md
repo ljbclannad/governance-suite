@@ -187,3 +187,7 @@ python3 ai/scripts/run_java_acceptance.py --suite application-smoke --module ai-
 `ChatApplicationSmokeTest` 启动真实 `AiChatServiceApplication`，保留完整组件扫描、配置绑定和内部 Service/Mapper，禁用全局延迟初始化与循环依赖。随机 HTTP 端口实际返回 `/actuator/health` 的 `UP`，其中 `db` 使用隔离 MySQL；同时验证消费启动开关生效。正常关闭后检查 HTTP 端口可重新绑定、Hikari 连接池关闭、本次新增的追踪导出线程在 5 秒内退出。
 
 本组仅验收应用启动与关闭：ES 索引探测使用本机 HTTP 替身，Redis 仅替换底层 `RedisConnectionFactory`，保留真实模板及内部健康指示器；Rabbit 消费、Nacos、外部健康探测和远程日志输出关闭。模型客户端仍真实装配，但配置为本机地址且不发起推理，不代表真实模型协议或依赖可用性通过。无跨服务业务闭环、进程恢复或 PoC 改动。普通 Maven 测试默认跳过，统一入口检查零跳过。
+
+### RAG 来源元数据
+
+患者知识回答的 `patientVisibleEvidence[].sourceMetadata` 保留知识库返回的标题、发布机构、版本/发布日期、原文页码与章节、内容类型、人群和本地审核状态，以及原件文件名/哈希（有值时）。字段直接取自被实际引用的知识证据，不由回答模型生成。相同字段进入生成上下文，并计入证据和总 Token 预算；装不下时跳过完整证据，不截断正文或绕过审核。字段约束见[知识库来源元数据](../knowledge-base-service/README.md#来源元数据与校正版导入)。

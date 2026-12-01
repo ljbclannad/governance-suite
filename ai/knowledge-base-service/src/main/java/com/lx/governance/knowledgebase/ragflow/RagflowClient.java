@@ -93,6 +93,11 @@ public class RagflowClient {
                 .orElseThrow(() -> new RagflowException("REMOTE_DOCUMENT_MISSING", false));
     }
 
+    public void updateSourceMetadata(String datasetId, String documentId, Map<String, Object> metadata) {
+        request("PATCH", "/datasets/" + segment(datasetId) + "/documents/" + segment(documentId),
+                Map.of("meta_fields", metadata), properties.getSyncTimeout());
+    }
+
     public void parse(String datasetId, String documentId) {
         request("POST", "/datasets/" + segment(datasetId) + "/chunks",
                 Map.of("document_ids", List.of(documentId)), properties.getSyncTimeout());

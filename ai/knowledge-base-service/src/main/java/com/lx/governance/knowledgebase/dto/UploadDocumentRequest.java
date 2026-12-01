@@ -9,6 +9,9 @@ public class UploadDocumentRequest {
 
     private MultipartFile file;
 
+    /** 经过字段校验的来源元数据 JSON；审核状态由治理接口维护。 */
+    private String sourceMetadata;
+
     @NotBlank(message = "标题不能为空")
     private String title;
 

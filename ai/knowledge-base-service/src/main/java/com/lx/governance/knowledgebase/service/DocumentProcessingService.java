@@ -4,6 +4,7 @@ import com.lx.governance.knowledgebase.dto.UploadDocumentRequest;
 import com.lx.governance.knowledgebase.entity.KnowledgeDocument;
 import com.lx.governance.knowledgebase.entity.KnowledgeDocumentChunk;
 import com.lx.governance.knowledgebase.ragflow.RagflowStore;
+import com.lx.governance.knowledgebase.ragflow.SourceMetadata;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -29,6 +30,7 @@ public class DocumentProcessingService {
     private long maxFileSize;
 
     public KnowledgeDocument uploadDocument(String kbId, UploadDocumentRequest request) throws Exception {
+        request.setSourceMetadata(SourceMetadata.canonical(request.getSourceMetadata()));
         MultipartFile file = request.getFile();
         if (file == null || file.isEmpty() || file.getSize() > maxFileSize) throw new IllegalArgumentException("文件为空或超过大小限制");
         if (kbId == null || !kbId.matches("kb_[A-Za-z0-9]+")) throw new IllegalArgumentException("知识库标识无效");

@@ -35,11 +35,45 @@ class RagflowSearchServiceTest extends RagflowFixture {
             return List.of(valid(),chunk("remote-doc1","unknown","未受管片段"));
         });
         var response=service().search(kbId,request());
+        assertEquals("EMPTY",response.getRetrievalStatus());
+        assertEquals(0,response.getTotalCount());
+        assertEquals("EVIDENCE_EXCEEDS_CONTEXT_BUDGET",response.getDegradedReason());
+    }
+    @Test void completeLaterCandidateSurvivesOversizedTopHit() throws Exception {
+        register("doc1");ready("doc1");review("doc1","approved");
+        register("doc2");var job=ingestJob("doc2");store.bindDocument(job,"remote-doc2");
+        var small=chunk("remote-doc2","small","完整短证据");store.completeIndex(job,List.of(small));review("doc2","approved");
+        props.setMaxContextCharacters(10);var request=request();request.setTopK(1);
+        when(client.retrieve(any())).thenReturn(List.of(valid(),small));
+        var response=service().search(kbId,request);
         assertEquals("HIT",response.getRetrievalStatus());
-        assertEquals(1,response.getTotalCount());
-        assertEquals(10,response.getResults().get(0).getContent().length());
-        assertEquals("doc1",response.getResults().get(0).getDocId());
-        assertEquals(true,response.getResults().get(0).getMetadata().get("truncated"));
+        assertEquals("完整短证据",response.getResults().get(0).getContent());
+    }
+    @Test void sourceFiltersSurviveProfileCopyAndMetadataComesFromLocalReview() throws Exception {
+        var upload=uploadRequest();upload.setSourceMetadata(SourceMetadataTest.METADATA);
+        store.register(kbId,"doc1",upload,"test.md","md",5,"/synthetic/test.md","hash");
+        ready("doc1");review("doc1","approved");
+        var request=request();request.setPublisher("合成机构");request.setSection("完整表格");
+        request.setContentTypes(List.of("表格"));request.setPopulations(List.of("成人"));request.setVersion("2025");
+        when(client.retrieve(any())).thenReturn(List.of(valid()));
+        var response=service().search(kbId,request);
+        assertEquals("HIT",response.getRetrievalStatus());
+        Map<?,?> metadata=(Map<?,?>)response.getResults().get(0).getMetadata().get("sourceMetadata");
+        assertEquals("approved",metadata.get("reviewStatus"));assertEquals(4,metadata.get("pageStart"));
+        request.setPublisher("另一机构");assertEquals("EMPTY",service().search(kbId,request).getRetrievalStatus());
+        verify(client,times(1)).retrieve(any());
+    }
+    @Test void explicitDiversityPreservesTwoDocumentsWithoutExtraRemoteCalls() throws Exception {
+        register("doc1");var job=ingestJob("doc1");store.bindDocument(job,"remote-doc1");
+        var first=chunk("remote-doc1","first","第一份完整材料，正文包含用于说明的完整条件和限制。");
+        var second=chunk("remote-doc1","second","第一份另一段材料，正文包含用于说明的完整条件和限制。");
+        store.completeIndex(job,List.of(first,second));review("doc1","approved");
+        register("doc2");ready("doc2");review("doc2","approved");
+        var third=chunk("remote-doc2","chunk-doc2",store.chunks("doc2").get(0).getContent());
+        when(client.retrieve(any())).thenReturn(List.of(first,second,third));
+        var request=request();request.setTopK(2);request.setDiversifyDocuments(true);
+        assertEquals(List.of("doc1","doc2"),service().search(kbId,request).getResults().stream().map(r->r.getDocId()).toList());
+        verify(client,times(1)).retrieve(any());
     }
     @Test void changedRemoteTextAndCrossDatasetNeverBecomeEvidence() throws Exception {
         register("doc1");ready("doc1");review("doc1","approved");

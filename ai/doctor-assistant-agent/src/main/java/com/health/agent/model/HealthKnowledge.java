@@ -10,6 +10,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 /**
  * 健康知识实体
@@ -47,6 +48,9 @@ public class HealthKnowledge {
 
     @TableField(exist = false)
     private String applicableScope;
+
+    @TableField(exist = false)
+    private Map<String, Object> metadata;
 
     private LocalDateTime createdAt;
 

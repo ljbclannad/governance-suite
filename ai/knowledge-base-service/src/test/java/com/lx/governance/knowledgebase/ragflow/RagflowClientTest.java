@@ -35,6 +35,12 @@ class RagflowClientTest {
         server.start();props.setBaseUrl("http://127.0.0.1:"+server.getAddress().getPort());
     }
     @AfterEach void stop() { server.stop(0); }
+    @Test void writesMetadataOnlyToSelectedDocument() throws Exception {
+        response=path->{assertEquals("/api/v1/datasets/d1/documents/doc1",path);return "{\"code\":0,\"data\":{}}";};
+        new RagflowClient(props,json).updateSourceMetadata("d1","doc1",Map.of("publisher","合成机构","pageStart",4));
+        assertEquals("合成机构",json.readTree(received).path("meta_fields").path("publisher").asText());
+        assertEquals(1,calls.get());
+    }
     @Test void checksBusinessCodeEvenOnHttp200AndDoesNotRetry() {
         response=path->"{\"code\":109,\"message\":\"synthetic secret\"}";
         var error=assertThrows(RagflowException.class,()->new RagflowClient(props,json).retrieve(Map.of("question","合成问题")));

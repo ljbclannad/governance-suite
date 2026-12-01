@@ -157,6 +157,10 @@ public class MedicalRetrievalProfileService {
         copied.setHybridSearch(original.getHybridSearch());
         copied.setUseRewrite(original.getUseRewrite());
         copied.setTitleKeyword(original.getTitleKeyword());
+        copied.setPublisher(original.getPublisher());
+        copied.setSection(original.getSection());
+        copied.setContentTypes(original.getContentTypes() != null ? new ArrayList<>(original.getContentTypes()) : null);
+        copied.setDiversifyDocuments(original.getDiversifyDocuments());
         copied.setTags(original.getTags() != null ? new ArrayList<>(original.getTags()) : null);
         copied.setRetrievalProfile(original.getRetrievalProfile());
         copied.setDocumentTypes(original.getDocumentTypes() != null ? new ArrayList<>(original.getDocumentTypes()) : null);

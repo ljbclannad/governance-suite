@@ -103,6 +103,7 @@ public class MedicalKnowledgeQaService {
                         || !identities.add(item.getDocId() + ":" + item.getChunkId())) continue;
                 ObjectNode chunk = mapper.createObjectNode().put("id", "E" + (selected.size() + 1))
                         .put("title", item.getTitle()).put("content", item.getContent());
+                chunk.set("sourceMetadata", mapper.valueToTree(sourceMetadata(item)));
                 int cost = PromptTokenBudget.estimate(chunk.toString());
                 if (cost > evidenceBudget) continue; // 不从任意位置截断可能包含条件和否定的证据。
                 evidence.add(chunk);
@@ -164,6 +165,7 @@ public class MedicalKnowledgeQaService {
                         .citationId(key).docId(source.getDocId()).chunkId(source.getChunkId())
                         .indexRevision(((Number) source.getMetadata().get("indexRevision")).longValue())
                         .title(source.getTitle()).source(source.getSource()).trustLevel(source.getTrustLevel())
+                        .sourceMetadata(sourceMetadata(source))
                         .summary(PromptTokenBudget.fit(source.getContent(), 110)).build());
                 answer.append("[").append(id).append("]");
             }
@@ -175,6 +177,18 @@ public class MedicalKnowledgeQaService {
                     .append("（").append(sourceLabel(source.getSource())).append("）");
         }
         return new QaResult(answer + "\n\n" + DISCLAIMER, List.copyOf(cited.values()), false, false, null, usage);
+    }
+
+    private Map<String, Object> sourceMetadata(KbSearchResult item) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (item.getMetadata() != null && item.getMetadata().get("sourceMetadata") instanceof Map<?, ?> metadata) {
+            for (String field : List.of("title", "publisher", "version", "publishDate", "pageStart", "pageEnd",
+                    "section", "contentType", "populations", "reviewStatus", "originalFile", "originalSha256")) {
+                Object value = metadata.get(field);
+                if (value != null) result.put(field, value);
+            }
+        }
+        return result;
     }
 
     private boolean usable(KbSearchResult value) {

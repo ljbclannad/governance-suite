@@ -515,6 +515,7 @@ public class ToolRegistry implements AgentToolCatalog {
                     row.put("content", k.getContent());
                     row.put("source", k.getSource() != null ? k.getSource() : "");
                     row.put("trustLevel", k.getTrustLevel() != null ? k.getTrustLevel() : "");
+                    row.put("metadata", k.getMetadata() != null ? k.getMetadata() : Map.of());
                     row.put("hitReason", k.getHitReason() != null ? k.getHitReason() : "");
                     row.put("score", k.getScore());
                     row.put("applicableScope", k.getApplicableScope() != null ? k.getApplicableScope() : "");
@@ -775,6 +776,7 @@ public class ToolRegistry implements AgentToolCatalog {
                     row.put("title", k.getTitle());
                     row.put("source", k.getSource() != null ? k.getSource() : "");
                     row.put("trustLevel", k.getTrustLevel() != null ? k.getTrustLevel() : "");
+                    row.put("metadata", k.getMetadata() != null ? k.getMetadata() : Map.of());
                     row.put("hitReason", k.getHitReason() != null ? k.getHitReason() : "");
                     row.put("score", k.getScore());
                     return row;

@@ -115,6 +115,7 @@ public class HealthKnowledgeService {
                 .content(result.getContent())
                 .tags(result.getTags())
                 .source(result.getSource())
+                .metadata(result.getMetadata())
                 .trustLevel(result.getTrustLevel())
                 .hitReason(result.getHitReason())
                 .score(result.getScore())

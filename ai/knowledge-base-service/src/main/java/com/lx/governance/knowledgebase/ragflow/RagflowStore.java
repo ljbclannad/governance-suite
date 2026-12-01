@@ -76,6 +76,8 @@ public class RagflowStore {
 
     public KnowledgeDocument register(String kbId, String docId, UploadDocumentRequest request,
                                       String fileName, String type, long size, String path, String hash) {
+        request.setSourceMetadata(SourceMetadata.canonical(request.getSourceMetadata()));
+        request.setTags(SourceMetadata.tags(request.getTags(), request.getSourceMetadata()));
         return tx(() -> {
             KnowledgeBase kb = lock(kbId);
             if (!"ACTIVE".equals(kb.getStatus()) || !"READY".equals(kb.getSyncStatus()))
@@ -87,17 +89,18 @@ public class RagflowStore {
                         || !Objects.equals(safeTags(existing.getTags()), safeTags(request.getTags()))
                         || !Objects.equals(existing.getBusinessDomain(), request.getBusinessDomain())
                         || !Objects.equals(existing.getApplicableScope(), request.getApplicableScope())
-                        || !Objects.equals(existing.getTrustLevel(), request.getTrustLevel()))
-                    throw new IllegalArgumentException("相同文档内容的元数据不一致，请使用治理接口处理");
+                        || !Objects.equals(existing.getTrustLevel(), request.getTrustLevel())
+                        || !SourceMetadata.parse(existing.getSourceMetadata()).equals(SourceMetadata.parse(request.getSourceMetadata())))
+                    throw new IllegalArgumentException("相同文档内容的来源信息不一致，请核对上传参数；审核、版本和日期修改请使用治理接口");
                 return existing;
             }
             db.update("""
                     INSERT INTO knowledge_document(kb_id,doc_id,title,tags,business_domain,source,applicable_scope,trust_level,
                     file_name,file_type,file_size,file_path,content_hash,status,is_active,is_archived,
-                    revision,index_revision,review_status,invalidated,processing_stage,processing_progress,created_by)
-                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'UPLOADED',0,0,1,0,'pending',0,'PENDING',0,?)
+                    revision,index_revision,review_status,invalidated,processing_stage,processing_progress,created_by,source_metadata)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,'UPLOADED',0,0,1,0,'pending',0,'PENDING',0,?,?)
                     """, kbId, docId, request.getTitle(), safeTags(request.getTags()), request.getBusinessDomain(), request.getSource(),
-                    request.getApplicableScope(), request.getTrustLevel(), fileName, type, size, path, hash, request.getCreatedBy());
+                    request.getApplicableScope(), request.getTrustLevel(), fileName, type, size, path, hash, request.getCreatedBy(), request.getSourceMetadata());
             enqueue(kbId, docId, 1, "INGEST", null);
             return document(docId);
         });
@@ -392,7 +395,7 @@ public class RagflowStore {
                 .reduce((a, b) -> a + "," + b).orElse("");
     }
     private static void put(Map<String, String> tags, String key, String value) { if (value != null && !value.isBlank()) tags.put(key, value); }
-    private static String mergeTags(String raw, Map<String, String> updates) {
+    static String mergeTags(String raw, Map<String, String> updates) {
         List<String> merged = new ArrayList<>();
         if (raw != null) for (String tag : raw.split(",")) {
             String key = tag.contains(":") ? tag.substring(0, tag.indexOf(':')) : tag;

@@ -17,6 +17,9 @@ public class DocumentInfoResponse {
     private String docId;
     private String kbId;
     private String title;
+
+    /** 经过字段校验的来源元数据 JSON；审核状态由治理接口维护。 */
+    private String sourceMetadata;
     private String tags;
     private String businessDomain;
     private String source;

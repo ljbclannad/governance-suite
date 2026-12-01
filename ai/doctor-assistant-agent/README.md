@@ -144,6 +144,8 @@ mvn -pl ai/ai-chat-service,ai/doctor-assistant-agent -am \
 
 六个依赖知识库的工具（五个知识查询及 `generate_patient_education_points`）采用 `CONDITIONAL` 策略，每次调用重新核对发布状态，不使用工具运行时的跨调用结果重放；其他工具策略不变。未审核、撤销或正常空结果不生成 `HEALTH_KNOWLEDGE` 证据。患教工具无证据时仍可给出通用安全提示，但 `found=false`、证据来源与证据列表为空；这些提示不冒充检索所得知识。
 
+知识查询及患教工具的证据条目保留 `metadata`，其中 `sourceMetadata` 包含发布机构、版本/日期、原文页码与章节、内容类型、人群及当前审核状态；字段来源于知识库响应，沿用工具输出预算与人工复核边界，不由医生模型补造。参见[来源元数据契约](../knowledge-base-service/README.md#来源元数据与校正版导入)。
+
 ## 全新环境 SQL
 
 [schema.sql](sql/schema.sql) 是医生模块 13 张表的维护源，纯结构且不含演示数据；同步生成到 AI 总初始化入口。处方表与当前 `PrescriptionRecord` 字段对齐。完整执行顺序、验证及演示资料边界见[数据库指南](../数据库初始化说明.md)。

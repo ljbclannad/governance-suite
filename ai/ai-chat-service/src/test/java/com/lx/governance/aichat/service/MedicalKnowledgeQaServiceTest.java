@@ -51,6 +51,18 @@ class MedicalKnowledgeQaServiceTest {
                 + properties.getOutputTokens() < properties.getTotalTokens());
     }
 
+    @Test void sourceMetadataReachesPromptAndPatientCitationWithoutModelRewriting() throws Exception {
+        var item=evidence("1");
+        var metadata=Map.of("publisher","合成机构","pageStart",4,"pageEnd",4,"reviewStatus","approved");
+        item.setMetadata(Map.of("indexRevision",1,"sourceMetadata",metadata));
+        when(client.search(any())).thenReturn(List.of(item));
+        when(generator.generate(anyString(),anyString())).thenReturn(new KnowledgeAnswerGenerator.Result(
+                "{\"answerable\":true,\"statements\":[{\"text\":\"完整说明。\",\"citations\":[\"E1\"]}]}",null));
+        var result=service.answer("合成知识问题",null);
+        assertFalse(result.uncertain());assertEquals(metadata,result.patientVisibleEvidence().get(0).getSourceMetadata());
+        var input=ArgumentCaptor.forClass(String.class);verify(generator).generate(anyString(),input.capture());
+        assertEquals(4,mapper.readTree(input.getValue()).path("evidence").get(0).path("sourceMetadata").path("pageStart").asInt());
+    }
     @Test void noEvidenceOrRetrievalFailureNeverCallsGeneration() {
         when(client.search(any())).thenReturn(List.of());
         assertTrue(service.answer("合成健康知识", null).answer().contains("没有检索到足够可靠"));

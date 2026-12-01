@@ -113,6 +113,7 @@ public class RagflowSearchService {
                     || !snapshot.getContent().equals(chunk.path("content").asText()) || !used.add(snapshot.getChunkId())) continue;
             if (!chunk.path("similarity").isNumber() || !Double.isFinite(chunk.path("similarity").asDouble())) continue;
             Map<String, Object> metadata = new LinkedHashMap<>();
+            metadata.put("sourceMetadata", SourceMetadata.evidence(doc));
             metadata.put("indexRevision", snapshot.getIndexRevision());
             metadata.put("positions", snapshot.getPositions());
             metadata.put("retrievalScore", chunk.path("similarity").asDouble());
@@ -123,19 +124,27 @@ public class RagflowSearchService {
                     .score(chunk.path("similarity").asDouble()).metadata(metadata).hitReason("ragflow").build());
         }
         metrics.counter("kb.ragflow.filtered.total").increment(remote.size() - results.size());
-        List<SearchResult> ranked = rules.rerank(request, results, request.getTopK());
+        List<SearchResult> ranked = rules.rerank(request, results, results.size());
+        if (Boolean.TRUE.equals(request.getDiversifyDocuments())) {
+            List<SearchResult> diverse = new ArrayList<>();
+            Set<String> seenDocuments = new LinkedHashSet<>();
+            for (SearchResult result : ranked) if (seenDocuments.add(result.getDocId())) diverse.add(result);
+            for (SearchResult result : ranked) if (!diverse.contains(result)) diverse.add(result);
+            ranked = diverse;
+        }
         int remaining = properties.getMaxContextCharacters();
         List<SearchResult> bounded = new ArrayList<>();
         for (SearchResult result : ranked) {
-            if (remaining <= 0) break;
+            if (remaining <= 0 || bounded.size() >= request.getTopK()) break;
             if (result.getContent().length() > remaining) {
-                result.setContent(result.getContent().substring(0, remaining));
-                result.getMetadata().put("truncated", true);
+                metrics.counter("kb.ragflow.context.skipped", "reason", "whole_chunk_budget").increment();
+                continue; // 不切断条件、否定词、表格单位或脚注，继续尝试后续完整候选。
             }
             remaining -= result.getContent().length();
             bounded.add(result);
         }
         return SearchResponse.builder().success(true).backend("ragflow").retrievalStatus(bounded.isEmpty() ? "EMPTY" : "HIT")
+                .degradedReason(!ranked.isEmpty() && bounded.isEmpty() ? "EVIDENCE_EXCEEDS_CONTEXT_BUDGET" : null)
                 .results(bounded).totalCount(bounded.size()).build();
     }
 
@@ -151,6 +160,10 @@ public class RagflowSearchService {
     }
 
     static boolean matches(SearchRequest request, KnowledgeDocument doc) {
+        Map<String, Object> metadata = SourceMetadata.parse(doc.getSourceMetadata());
+        if (!equalOrBlank(request.getPublisher(), (String) metadata.get("publisher"))
+                || !equalOrBlank(request.getSection(), (String) metadata.get("section"))) return false;
+        if (request.getContentTypes() != null && !request.getContentTypes().contains(metadata.get("contentType"))) return false;
         if (request.getDocIds() != null && !request.getDocIds().contains(doc.getDocId())) return false;
         if (request.getTitleKeyword() != null && !doc.getTitle().contains(request.getTitleKeyword())) return false;
         if (!equalOrBlank(request.getBusinessDomain(), doc.getBusinessDomain()) || !equalOrBlank(request.getSource(), doc.getSource())) return false;

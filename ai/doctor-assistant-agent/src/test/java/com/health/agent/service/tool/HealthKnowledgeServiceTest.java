@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +29,7 @@ class HealthKnowledgeServiceTest {
 
         KbSearchResult result = new KbSearchResult();
         result.setTitle("高血压运动建议");
+        result.setMetadata(Map.of("sourceMetadata", Map.of("publisher", "合成机构", "pageStart", 4)));
         result.setContent("建议每周进行中等强度有氧运动。");
         result.setTags("运动,高血压");
         result.setSource("kb");
@@ -47,6 +49,7 @@ class HealthKnowledgeServiceTest {
         assertEquals("高血压运动建议", knowledgeList.get(0).getTitle());
         assertEquals(HealthKnowledge.CategoryEnum.EXERCISE.name(), knowledgeList.get(0).getCategory());
         assertEquals("HIGH", knowledgeList.get(0).getTrustLevel());
+        assertEquals(result.getMetadata(),knowledgeList.get(0).getMetadata());
         assertEquals("hybrid", knowledgeList.get(0).getHitReason());
         assertEquals(0.91, knowledgeList.get(0).getScore());
         assertEquals(1.0, meterRegistry.get("agent.kb.retrieval.total")

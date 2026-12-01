@@ -43,6 +43,7 @@ CREATE TABLE knowledge_document (
     tags VARCHAR(512) NOT NULL COMMENT '标签，逗号分隔',
     business_domain VARCHAR(128) NOT NULL COMMENT '业务域',
     source VARCHAR(255) NOT NULL COMMENT '来源',
+    source_metadata TEXT COMMENT '来源元数据JSON，原文页码从1开始，不接受自报审核状态',
     applicable_scope VARCHAR(255) NOT NULL COMMENT '适用范围',
     trust_level VARCHAR(64) NOT NULL COMMENT '可信级别',
 

@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import com.lx.governance.knowledgebase.ragflow.SourceMetadata;
 
 import org.springframework.stereotype.Service;
 
@@ -69,6 +71,8 @@ public class LocalDocumentBatchImportService {
                     item.version(),
                     item.publishDate());
 
+            String sourceMetadata = SourceMetadata.canonical(objectMapper.writeValueAsString(
+                    item.sourceMetadata() == null ? Map.of() : item.sourceMetadata()));
             if (Boolean.TRUE.equals(request.getDryRun())) {
                 skipped++;
                 items.add(LocalBatchImportItemResult.builder()
@@ -87,10 +91,8 @@ public class LocalDocumentBatchImportService {
             try {
                 UploadDocumentRequest upload = new UploadDocumentRequest();
                 upload.setTitle(normalized.getTitle());
+                upload.setSourceMetadata(sourceMetadata);
                 java.util.List<String> uploadTags = new java.util.ArrayList<>(normalized.getTags());
-                if (uploadTags.stream().noneMatch(tag -> tag != null && tag.startsWith("review_status:"))) {
-                    uploadTags.add("review_status:approved");
-                }
                 if (uploadTags.stream().noneMatch(tag -> tag != null && tag.startsWith("source_type:"))) {
                     uploadTags.add("source_type:faq");
                 }
@@ -197,6 +199,7 @@ public class LocalDocumentBatchImportService {
             String region,
             String version,
             String publishDate,
-            String summary) {
+            String summary,
+            Map<String, Object> sourceMetadata) {
     }
 }
