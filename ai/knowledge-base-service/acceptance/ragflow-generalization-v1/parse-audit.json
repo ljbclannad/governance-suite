@@ -1,0 +1,146 @@
+{
+  "scope": "对全部文档做原件哈希、解析状态、片段完整分页与空文本检查；语义质量仅为预登记问题对应页的抽检，非全篇正确率。",
+  "documents": [
+    {
+      "alias": "D1",
+      "filename": "01_肥胖症诊疗指南_2024.pdf",
+      "pages": 79,
+      "sha256": "8d7c5c87f8e58f56231e251b1aa588b9d640e74d32dbec2a45e68dcf141274c3",
+      "document_id": "4538bbaf64c0467cacddfda48436936f",
+      "chunk_count": 102,
+      "types": {
+        "text": 94,
+        "table": 7,
+        "image": 1
+      },
+      "empty_content": 0,
+      "position_empty": 0,
+      "max_chunk_characters": 1716,
+      "sample_evidence_units": 0,
+      "sample_available_units": 0,
+      "ingestion": {
+        "ingestion_status": "COMPLETED",
+        "progress": 1,
+        "process_duration": 289.489425934,
+        "create_time": 1796093672287,
+        "create_date": "2026-12-01 10:54:32",
+        "update_time": 1796093963288,
+        "update_date": "2026-12-01 10:59:23",
+        "chunk_count": 102
+      }
+    },
+    {
+      "alias": "D2",
+      "filename": "02_成人肥胖食养指南_2024.pdf",
+      "pages": 70,
+      "sha256": "ce7e43937883f2d89bb3b505a410d023df510027e2015457d2800e98f5a330a2",
+      "document_id": "751ddbafe5b64e32badfa4c75c78ddeb",
+      "chunk_count": 53,
+      "types": {
+        "text": 33,
+        "image": 1,
+        "table": 19
+      },
+      "empty_content": 0,
+      "position_empty": 0,
+      "max_chunk_characters": 14046,
+      "sample_evidence_units": 8,
+      "sample_available_units": 6,
+      "ingestion": {
+        "ingestion_status": "COMPLETED",
+        "progress": 1,
+        "process_duration": 252.893055453,
+        "create_time": 1796094636484,
+        "create_date": "2026-12-01 11:10:36",
+        "update_time": 1796094932460,
+        "update_date": "2026-12-01 11:15:32",
+        "chunk_count": 53
+      }
+    },
+    {
+      "alias": "D3",
+      "filename": "03_体重管理指导原则_2024.pdf",
+      "pages": 30,
+      "sha256": "7a801bfd1cb5a40653a99f731aeaf7c061be63d7d983ff35415d450eeef3d02c",
+      "document_id": "fb97ed5b88a948f9a72a36eaccba28b9",
+      "chunk_count": 36,
+      "types": {
+        "text": 22,
+        "image": 1,
+        "table": 13
+      },
+      "empty_content": 0,
+      "position_empty": 0,
+      "max_chunk_characters": 2649,
+      "sample_evidence_units": 7,
+      "sample_available_units": 5,
+      "ingestion": {
+        "ingestion_status": "COMPLETED",
+        "progress": 1,
+        "process_duration": 110.992259119,
+        "create_time": 1796094662675,
+        "create_date": "2026-12-01 11:11:02",
+        "update_time": 1796095043481,
+        "update_date": "2026-12-01 11:17:23",
+        "chunk_count": 36
+      }
+    },
+    {
+      "alias": "D4",
+      "filename": "04_国家基层肥胖症综合管理技术指南_2025.pdf",
+      "pages": 10,
+      "sha256": "dd2bab510dbe51bba1bf3f904a83b41c308d9be2e94649a5bf30168889eeb6e1",
+      "document_id": "5cdc6ddd172e4ac28ed77c2e09d7e62a",
+      "chunk_count": 34,
+      "types": {
+        "text": 27,
+        "table": 7
+      },
+      "empty_content": 0,
+      "position_empty": 0,
+      "max_chunk_characters": 4100,
+      "sample_evidence_units": 7,
+      "sample_available_units": 2,
+      "ingestion": {
+        "ingestion_status": "COMPLETED",
+        "progress": 1,
+        "process_duration": 40.999204195,
+        "create_time": 1796094664648,
+        "create_date": "2026-12-01 11:11:04",
+        "update_time": 1796095084506,
+        "update_date": "2026-12-01 11:18:04",
+        "chunk_count": 34
+      }
+    },
+    {
+      "alias": "D5",
+      "filename": "05_中国肥胖行为与生活方式干预指南_2026.pdf",
+      "pages": 28,
+      "sha256": "45f6423cf0dc2795684e666bff1563ec7b16016cf61a73052c447d4eef90e313",
+      "document_id": "98d06b735ef64d9997eebfa7243abe0d",
+      "chunk_count": 128,
+      "types": {
+        "text": 112,
+        "table": 14,
+        "image": 2
+      },
+      "empty_content": 0,
+      "position_empty": 0,
+      "max_chunk_characters": 3628,
+      "sample_evidence_units": 9,
+      "sample_available_units": 7,
+      "ingestion": {
+        "ingestion_status": "COMPLETED",
+        "progress": 1,
+        "process_duration": 113.010760689,
+        "create_time": 1796094676183,
+        "create_date": "2026-12-01 11:11:16",
+        "update_time": 1796095197538,
+        "update_date": "2026-12-01 11:19:57",
+        "chunk_count": 128
+      }
+    }
+  ],
+  "known_source_note": "D5物理第28页为印刷2155页，下半页注明上接2139并继续本指南参考文献221～232，上半页还有另一文章参考文献82～93；属于原件混排，未裁剪或删除。",
+  "new_units_including_cross": 43
+}

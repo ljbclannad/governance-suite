@@ -1,0 +1,10 @@
+{
+  "started_at": "2026-12-01T02:59:35.410877+00:00",
+  "suite_sha256": "edbde0376e8d6694a3b0b0ce41b7d18e03a547675587e2843cf8c1d0d3260297",
+  "snapshot_sha256": "4bdb9dbfb1928e7ee16d730d19531fbf4d03d37e5bcbbefe8d691b1cf9daea07",
+  "source_sha256": "8d7c5c87f8e58f56231e251b1aa588b9d640e74d32dbec2a45e68dcf141274c3",
+  "remote_original_matches": true,
+  "source": "RECORDED_REAL",
+  "remote_mutations": false,
+  "comparison": "同一原件和解析快照，仅改变rerank_id；固定随机顺序交错，无自动重试"
+}

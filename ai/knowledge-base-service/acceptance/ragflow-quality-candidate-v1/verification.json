@@ -1,0 +1,13 @@
+{
+  "checked_at": "2026-12-01T03:03:48.697451+00:00",
+  "original_poc_unchanged": true,
+  "original_snapshot_sha256": "4fdff072c56e4cc8b507c3242172a56d5ae5f3d42e4193f1864e5d15837f1c11",
+  "candidate_snapshot_matches_after": true,
+  "candidate_documents": 1,
+  "candidate_chunks": 102,
+  "only_candidate_mutations": true,
+  "mutations": 7,
+  "source_suite_sha256": "a525e52ec657e531677bffcf102ae7445b1f1b9b97aed78677509379805427f4",
+  "credentials_absent_from_artifacts": true,
+  "resources_retained": true
+}

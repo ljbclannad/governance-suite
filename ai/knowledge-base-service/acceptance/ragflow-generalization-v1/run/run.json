@@ -1,0 +1,10 @@
+{
+  "started_at": "2026-12-01T03:22:50.325743+00:00",
+  "suite_sha256": "4eaca359cc0b31570d50a988c70df5b31ba3ee609340618324ebe40279c70a23",
+  "preregistration_sha256": "b7059ec8568b64615a80bb477e544fdbec0527bbfe3e1c732303d2cfa7c83a50",
+  "snapshot_sha256": "add5d6fda24be7fb8fb78c75d13acb6ed51f2e4bdb7521803dc06b1acf5d97f0",
+  "remote_originals_match": true,
+  "source": "RECORDED_REAL",
+  "remote_mutations": false,
+  "comparison": "五文档固定范围；仅切换rerank_id；交错三轮无自动重试"
+}

@@ -1,0 +1,6 @@
+# 冻结的验收快照和入库记录保留原始字节，避免换行转换影响复核。
+ai/knowledge-base-service/acceptance/** -text
+ai/knowledge-base-service/operations/** -text
+ai/knowledge-base-service/acceptance/**/*.csv whitespace=cr-at-eol
+# 校正前缀尾部的空行属于拼接原文时的段落分隔，不作为格式问题清除。
+ai/knowledge-base-service/acceptance/ragflow-quality-candidate-v1/corrections/page-31-prefix.txt whitespace=-blank-at-eof

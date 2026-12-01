@@ -1,0 +1,218 @@
+{
+  "dataset_id": "8110ca31b8304d6084c50d02ad41587e",
+  "name": "成人体重管理知识库",
+  "documents": [
+    {
+      "alias": "D1",
+      "filename": "01_肥胖症诊疗指南_2024.pdf",
+      "pages": 79,
+      "sha256": "8d7c5c87f8e58f56231e251b1aa588b9d640e74d32dbec2a45e68dcf141274c3",
+      "document_id": "dee3d40c5fd9439f93a7b5be76729dd4",
+      "chunk_count": 102,
+      "ingestion_status": "COMPLETED"
+    },
+    {
+      "alias": "D2",
+      "filename": "02_成人肥胖食养指南_2024.pdf",
+      "pages": 70,
+      "sha256": "ce7e43937883f2d89bb3b505a410d023df510027e2015457d2800e98f5a330a2",
+      "document_id": "b046dd0297b6439785aefcfd2304d8d2",
+      "chunk_count": 53,
+      "ingestion_status": "COMPLETED"
+    },
+    {
+      "alias": "D3",
+      "filename": "03_体重管理指导原则_2024.pdf",
+      "pages": 30,
+      "sha256": "7a801bfd1cb5a40653a99f731aeaf7c061be63d7d983ff35415d450eeef3d02c",
+      "document_id": "fdf24f65950845eb9facff8fc53c6fa6",
+      "chunk_count": 36,
+      "ingestion_status": "COMPLETED"
+    },
+    {
+      "alias": "D4",
+      "filename": "04_国家基层肥胖症综合管理技术指南_2025.pdf",
+      "pages": 10,
+      "sha256": "dd2bab510dbe51bba1bf3f904a83b41c308d9be2e94649a5bf30168889eeb6e1",
+      "document_id": "c646b9a20c864ba9bf2a61196f3c9f87",
+      "chunk_count": 34,
+      "ingestion_status": "COMPLETED"
+    },
+    {
+      "alias": "D5",
+      "filename": "05_中国肥胖行为与生活方式干预指南_2026.pdf",
+      "pages": 28,
+      "sha256": "45f6423cf0dc2795684e666bff1563ec7b16016cf61a73052c447d4eef90e313",
+      "document_id": "aa933a01eeea4770b57c6b8bf0f1ffd7",
+      "chunk_count": 128,
+      "ingestion_status": "COMPLETED"
+    }
+  ],
+  "embedding_model": "text-embedding-v3@governance-dashscope@Tongyi-Qianwen",
+  "parser_config": {
+    "Extractor:AutoExtractDefault": {
+      "keywords": {
+        "enabled": false,
+        "system_prompt": "",
+        "top_n": 0
+      },
+      "llm_id": "cf079c16fcd348dabc665db6cf723819",
+      "metadata": {
+        "built_in_metadata": [],
+        "enabled": false,
+        "metadata": []
+      },
+      "questions": {
+        "enabled": false,
+        "system_prompt": "",
+        "top_n": 0
+      },
+      "summary": {
+        "enabled": false,
+        "system_prompt": ""
+      },
+      "tags": {
+        "enabled": false,
+        "tag_file_id": "",
+        "top_n": 0
+      }
+    },
+    "File": {},
+    "GeneralChunker:SixApplesFall": {
+      "children_delimiters": [],
+      "chunk_token_size": 512,
+      "delimiters": [
+        "\n",
+        "!",
+        "?",
+        ";",
+        "。",
+        "；",
+        "！",
+        "？"
+      ],
+      "enable_children": false,
+      "image_context_size": 0,
+      "overlapped_percent": 0,
+      "parent_child": {
+        "children_delimiter": "\n",
+        "use_parent_child": false
+      },
+      "table_context_size": 0
+    },
+    "Parser:HipSignsRhyme": {
+      "doc": {
+        "order_index": 0,
+        "remove_header_footer": false,
+        "suffix": [
+          "doc"
+        ]
+      },
+      "docx": {
+        "order_index": 1,
+        "remove_header_footer": false,
+        "suffix": [
+          "docx"
+        ]
+      },
+      "email": {
+        "fields": [
+          "from",
+          "to",
+          "cc",
+          "bcc",
+          "date",
+          "subject",
+          "body",
+          "attachments"
+        ],
+        "order_index": 2,
+        "suffix": [
+          "eml",
+          "msg"
+        ]
+      },
+      "enable_vision_enhancement": false,
+      "html": {
+        "order_index": 3,
+        "remove_header_footer": false,
+        "suffix": [
+          "htm",
+          "html"
+        ]
+      },
+      "image": {
+        "ocr_enabled": true,
+        "order_index": 4,
+        "suffix": [
+          "jpg",
+          "jpeg",
+          "png",
+          "gif"
+        ]
+      },
+      "markdown": {
+        "order_index": 5,
+        "suffix": [
+          "md",
+          "markdown",
+          "mdx"
+        ]
+      },
+      "pdf": {
+        "order_index": 6,
+        "pages": [
+          [
+            1,
+            100000
+          ]
+        ],
+        "parse_method": "DeepDOC",
+        "remove_header_footer": true,
+        "suffix": [
+          "pdf"
+        ]
+      },
+      "spreadsheet": {
+        "order_index": 7,
+        "parse_method": "DeepDOC",
+        "suffix": [
+          "xls",
+          "xlsx",
+          "csv"
+        ]
+      },
+      "text&code": {
+        "order_index": 8,
+        "suffix": [
+          "txt",
+          "py",
+          "js",
+          "java",
+          "c",
+          "cpp",
+          "h",
+          "php",
+          "go",
+          "ts",
+          "sh",
+          "cs",
+          "kt",
+          "sql"
+        ]
+      },
+      "vlm": {
+        "llm_id": "",
+        "system_prompt": ""
+      }
+    },
+    "Tokenizer:LegalReadersDecide": {
+      "fields": "text",
+      "filename_embd_weight": 0.1,
+      "search_method": [
+        "embedding",
+        "full_text"
+      ]
+    }
+  }
+}

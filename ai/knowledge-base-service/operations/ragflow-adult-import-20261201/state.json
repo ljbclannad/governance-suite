@@ -1,0 +1,104 @@
+{
+  "started_at": "2026-12-01T03:41:58.915956+00:00",
+  "dataset_id": "8110ca31b8304d6084c50d02ad41587e",
+  "name": "成人体重管理知识库",
+  "authorization": "用户2026-12-01明确要求填充RAGFlow并采用成人体重管理知识库；允许向该原库补齐资料，不包含删除或配置修改。",
+  "documents": [
+    {
+      "alias": "D2",
+      "filename": "02_成人肥胖食养指南_2024.pdf",
+      "pages": 70,
+      "sha256": "ce7e43937883f2d89bb3b505a410d023df510027e2015457d2800e98f5a330a2",
+      "document_id": "b046dd0297b6439785aefcfd2304d8d2",
+      "chunk_count": 53,
+      "ingestion_status": "COMPLETED"
+    },
+    {
+      "alias": "D3",
+      "filename": "03_体重管理指导原则_2024.pdf",
+      "pages": 30,
+      "sha256": "7a801bfd1cb5a40653a99f731aeaf7c061be63d7d983ff35415d450eeef3d02c",
+      "document_id": "fdf24f65950845eb9facff8fc53c6fa6",
+      "chunk_count": 36,
+      "ingestion_status": "COMPLETED"
+    },
+    {
+      "alias": "D4",
+      "filename": "04_国家基层肥胖症综合管理技术指南_2025.pdf",
+      "pages": 10,
+      "sha256": "dd2bab510dbe51bba1bf3f904a83b41c308d9be2e94649a5bf30168889eeb6e1",
+      "document_id": "c646b9a20c864ba9bf2a61196f3c9f87",
+      "chunk_count": 34,
+      "ingestion_status": "COMPLETED"
+    },
+    {
+      "alias": "D5",
+      "filename": "05_中国肥胖行为与生活方式干预指南_2026.pdf",
+      "pages": 28,
+      "sha256": "45f6423cf0dc2795684e666bff1563ec7b16016cf61a73052c447d4eef90e313",
+      "document_id": "aa933a01eeea4770b57c6b8bf0f1ffd7",
+      "chunk_count": 128,
+      "ingestion_status": "COMPLETED"
+    }
+  ],
+  "requests": [
+    {
+      "path": "/datasets/8110ca31b8304d6084c50d02ad41587e/documents",
+      "method": "POST",
+      "status": "OK",
+      "payload_sha256": "b61ebfbab05afc7dcfda059db4d8edcbe008aeaf98d4a50371ce6b8d5ad23db8",
+      "sent_at": "2026-12-01T03:41:58.999587+00:00",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 1447.73
+    },
+    {
+      "path": "/datasets/8110ca31b8304d6084c50d02ad41587e/documents",
+      "method": "POST",
+      "status": "OK",
+      "payload_sha256": "da2c1dd9e697719d377b8c96d7f6b17c8536e1d32e8a10c4d2e1bba267490a4f",
+      "sent_at": "2026-12-01T03:42:00.558128+00:00",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 133.51
+    },
+    {
+      "path": "/datasets/8110ca31b8304d6084c50d02ad41587e/documents",
+      "method": "POST",
+      "status": "OK",
+      "payload_sha256": "3771f608a91af3cfcb2652217f41b8ec8514c43196741c60418beff79a47c9c1",
+      "sent_at": "2026-12-01T03:42:00.777630+00:00",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 680.58
+    },
+    {
+      "path": "/datasets/8110ca31b8304d6084c50d02ad41587e/documents",
+      "method": "POST",
+      "status": "OK",
+      "payload_sha256": "dd19a4da95bb1a5be973c4c3aaabaeb39199d42a8da271a8e7f81fb11ed1c7b7",
+      "sent_at": "2026-12-01T03:42:01.540858+00:00",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 239.67
+    },
+    {
+      "path": "/datasets/8110ca31b8304d6084c50d02ad41587e/chunks",
+      "method": "POST",
+      "status": "OK",
+      "payload_sha256": "be655545dbac6b09f0700ed4e8eedd740ce6746bf6a6bb24eb74849172e8c8c7",
+      "sent_at": "2026-12-01T03:42:01.781885+00:00",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 170.56
+    }
+  ],
+  "parse_sent": true,
+  "completed": true,
+  "completed_at": "2026-12-01T03:51:36.847241+00:00",
+  "original_d1_unchanged": true,
+  "isolated_candidate_unchanged": true,
+  "parser_and_model_unchanged": true,
+  "total_documents": 5,
+  "total_chunks": 353
+}

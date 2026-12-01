@@ -1,0 +1,41 @@
+表3 NAFLD、MAFLD和MASLD的定义及异同比较（原PDF第14页；逐列转写）
+
+NAFLD
+中文名称：非酒精性脂肪性肝病。
+定义：肝脏脂肪变性，并除外过量饮酒以及其他病因。
+时间：1986*。排他性诊断：是。代谢功能障碍：不考虑。
+代谢功能障碍的工作定义（成人/亚洲）：/。
+
+MAFLD
+中文名称：代谢相关脂肪性肝病。
+定义：肝脏脂肪变性，合并超重或肥胖或2型糖尿病或7项代谢危险因素中至少符合2项（见下）。
+时间：2020**。排他性诊断：否。代谢功能障碍：强调。
+代谢功能障碍的工作定义（成人/亚洲）：符合三项中的一项：
+1. 超重或肥胖（BMI≥23kg/m²）；
+2. 2型糖尿病；
+3. 7项代谢危险因素中至少符合2项：
+（1）腰围≥90cm/80cm（亚洲人，男性/女性）；
+（2）血压≥130/85mmHg或使用降压药物；
+（3）TG≥1.70mmol/L或使用降脂药物；
+（4）HDL-C<1.0mmol/L/1.3mmol/L（男性/女性）或使用降脂药物；
+（5）糖尿病前期（FPG 5.6-6.9mmol/L或P2BG 7.8-11.0mmol/L或HbA1c 5.7-6.4%）；
+（6）HOMA-IR指数≥2.5；
+（7）hsCRP>2mg/L。
+
+MASLD
+中文名称：代谢功能障碍相关性脂肪性肝病。
+定义：肝脏脂肪变性，合并5项心脏代谢危险因素中任何1项（见下）。
+时间：2023***。排他性诊断：否。代谢功能障碍：强调。
+代谢功能障碍的工作定义（成人/亚洲）：符合5项中任何1项：
+1. BMI≥23kg/m²或腰围>94cm/80cm（男性/女性）；
+2. FPG≥5.6mmol/L或P2BG≥7.8mmol/L或HbA1c≥5.7%或诊断2型糖尿病或进行2型糖尿病治疗；
+3. 血压≥130/85mmHg或使用降压药物；
+4. TG≥1.70mmol/l或使用降血脂药物；
+5. HDL-C≤1.0mmol/L/1.3mmol/L（男性/女性）或使用降脂药物。
+
+注：FPG：空腹血糖；HbA1c：糖化血红蛋白；HDL-C：高密度脂蛋白胆固醇；HOMA-IR：稳态模型胰岛素抵抗指数；hsCRP：超敏C反应蛋白；P2BG：餐后2h血糖；TG：甘油三酯。
+*：Schaffner F, Thaler H. Nonalcoholic fatty liver disease. Prog Liver Dis. 1986;8:283-98.
+**：A new definition for metabolic dysfunction-associated fatty liver disease: An international expert consensus statement. J Hepatol. 2020 Jul;73(1):202-209.
+***：A multisociety Delphi consensus statement on new fatty liver disease nomenclature. J Hepatol. 2023 Dec;79(6):1542-1556.
+
+（接下一片段）NAFLD、MAFLD或者MASLD，尤其是合并有超重或

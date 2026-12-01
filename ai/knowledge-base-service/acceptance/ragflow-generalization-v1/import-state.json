@@ -1,0 +1,87 @@
+{
+  "dataset_id": "5f6ccefa07374a62a0d4f842a3580121",
+  "protected_document_id": "4538bbaf64c0467cacddfda48436936f",
+  "documents": [
+    {
+      "alias": "D2",
+      "filename": "02_成人肥胖食养指南_2024.pdf",
+      "pages": 70,
+      "sha256": "ce7e43937883f2d89bb3b505a410d023df510027e2015457d2800e98f5a330a2",
+      "document_id": "751ddbafe5b64e32badfa4c75c78ddeb",
+      "chunk_count": 53
+    },
+    {
+      "alias": "D3",
+      "filename": "03_体重管理指导原则_2024.pdf",
+      "pages": 30,
+      "sha256": "7a801bfd1cb5a40653a99f731aeaf7c061be63d7d983ff35415d450eeef3d02c",
+      "document_id": "fb97ed5b88a948f9a72a36eaccba28b9",
+      "chunk_count": 36
+    },
+    {
+      "alias": "D4",
+      "filename": "04_国家基层肥胖症综合管理技术指南_2025.pdf",
+      "pages": 10,
+      "sha256": "dd2bab510dbe51bba1bf3f904a83b41c308d9be2e94649a5bf30168889eeb6e1",
+      "document_id": "5cdc6ddd172e4ac28ed77c2e09d7e62a",
+      "chunk_count": 34
+    },
+    {
+      "alias": "D5",
+      "filename": "05_中国肥胖行为与生活方式干预指南_2026.pdf",
+      "pages": 28,
+      "sha256": "45f6423cf0dc2795684e666bff1563ec7b16016cf61a73052c447d4eef90e313",
+      "document_id": "98d06b735ef64d9997eebfa7243abe0d",
+      "chunk_count": 128
+    }
+  ],
+  "requests": [
+    {
+      "path": "/datasets/5f6ccefa07374a62a0d4f842a3580121/documents",
+      "method": "POST",
+      "payload_sha256": "5b225d2e41893ea04341e02aadd1cba3711f78c1183e3612df985ac1eab021a6",
+      "status": "OK",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 1475.37
+    },
+    {
+      "path": "/datasets/5f6ccefa07374a62a0d4f842a3580121/documents",
+      "method": "POST",
+      "payload_sha256": "6a6cf888df84d15fa76aa9e28e7abf7378f4e2e4027480e4199eb560278d84db",
+      "status": "OK",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 146.11
+    },
+    {
+      "path": "/datasets/5f6ccefa07374a62a0d4f842a3580121/documents",
+      "method": "POST",
+      "payload_sha256": "a7370abed30eb5f36bb101a0683459b0b539334d13e045afb4fa53fb6ae1b61a",
+      "status": "OK",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 684.74
+    },
+    {
+      "path": "/datasets/5f6ccefa07374a62a0d4f842a3580121/documents",
+      "method": "POST",
+      "payload_sha256": "76a593b820ce7a8b22b512fcb69badeddeeb6b03d12dee4636cd3d9e0b511f06",
+      "status": "OK",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 243.62
+    },
+    {
+      "path": "/datasets/5f6ccefa07374a62a0d4f842a3580121/chunks",
+      "method": "POST",
+      "payload_sha256": "439548416d0898110c0370a3556448d700956914a53dbc1588b77337751e1bb9",
+      "status": "OK",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 189.93
+    }
+  ],
+  "parse_sent": true,
+  "completed": true
+}

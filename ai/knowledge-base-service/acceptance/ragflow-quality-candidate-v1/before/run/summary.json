@@ -1,0 +1,70 @@
+{
+  "snapshot_stable": true,
+  "positive_questions": 24,
+  "negative_questions": 4,
+  "evidence_units": 40,
+  "parse_available_units": 30,
+  "parse_complete_questions": 17,
+  "critical_parse_complete": 0.6153846153846154,
+  "configs": {
+    "without_rerank": {
+      "evidence_recall_at_5": 0.75,
+      "evidence_recall_at_50": 0.75,
+      "mrr_at_5": 0.7708333333333334,
+      "hit_at_5": 0.7916666666666666,
+      "complete_at_5": 0.7083333333333334,
+      "location_hit_at_5": 0.9583333333333334,
+      "location_mrr_at_5": 0.9375,
+      "requests": 84,
+      "expected_requests": 84,
+      "request_success": 1.0,
+      "critical_complete_at_5": 0.6153846153846154,
+      "unlabelled_fraction_at_5": 0.7899159663865546,
+      "p50_ms": 359.99,
+      "p95_ms": 486.62,
+      "max_ms": 573.4,
+      "over_java_budget": 0,
+      "negative_nonempty": 12,
+      "failed_queries": [
+        "P13",
+        "P14",
+        "P15",
+        "P16",
+        "P17",
+        "P18",
+        "P19"
+      ],
+      "preliminary_pass": false
+    },
+    "with_rerank": {
+      "evidence_recall_at_5": 0.75,
+      "evidence_recall_at_50": 0.75,
+      "mrr_at_5": 0.7916666666666666,
+      "hit_at_5": 0.7916666666666666,
+      "complete_at_5": 0.7083333333333334,
+      "location_hit_at_5": 0.9583333333333334,
+      "location_mrr_at_5": 0.9583333333333334,
+      "requests": 84,
+      "expected_requests": 84,
+      "request_success": 1.0,
+      "critical_complete_at_5": 0.6153846153846154,
+      "unlabelled_fraction_at_5": 0.5535714285714286,
+      "p50_ms": 627.195,
+      "p95_ms": 742.83,
+      "max_ms": 1613.62,
+      "over_java_budget": 0,
+      "negative_nonempty": 9,
+      "failed_queries": [
+        "P13",
+        "P14",
+        "P15",
+        "P16",
+        "P17",
+        "P18",
+        "P19"
+      ],
+      "preliminary_pass": false
+    }
+  },
+  "scope": "固定证据单元宏平均；未标注结果不自动等于无关；负例不计Recall/MRR"
+}

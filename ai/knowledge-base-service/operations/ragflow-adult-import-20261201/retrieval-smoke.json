@@ -1,0 +1,356 @@
+{
+  "checked_at": "2026-12-01T03:52:08.347864+00:00",
+  "scope": "每文档一次隔离检索与两次全库检索，仅证明索引可检索及来源一致，不评分医学正确性或泛化效果。",
+  "queries": [
+    {
+      "scope": "D1",
+      "question": "成人正常体重、超重和肥胖的BMI界限分别是什么？",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 334.11,
+      "returned": 5,
+      "snapshot_match": true,
+      "passed": true,
+      "top_chunks": [
+        {
+          "id": "b688ba31318b06ef",
+          "document_id": "dee3d40c5fd9439f93a7b5be76729dd4",
+          "pages": [
+            5
+          ]
+        },
+        {
+          "id": "26e2d0b7d76de201",
+          "document_id": "dee3d40c5fd9439f93a7b5be76729dd4",
+          "pages": [
+            58,
+            59
+          ]
+        },
+        {
+          "id": "0b6c9f47a909666b",
+          "document_id": "dee3d40c5fd9439f93a7b5be76729dd4",
+          "pages": [
+            6,
+            7
+          ]
+        },
+        {
+          "id": "151cf810e24fdf36",
+          "document_id": "dee3d40c5fd9439f93a7b5be76729dd4",
+          "pages": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "994483a2b21a4fda",
+          "document_id": "dee3d40c5fd9439f93a7b5be76729dd4",
+          "pages": [
+            17,
+            18
+          ]
+        }
+      ]
+    },
+    {
+      "scope": "D2",
+      "question": "减重期间每天食盐、烹调油和添加糖的摄入量是多少？",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 256.17,
+      "returned": 5,
+      "snapshot_match": true,
+      "passed": true,
+      "top_chunks": [
+        {
+          "id": "f909fe0f9ff50789",
+          "document_id": "b046dd0297b6439785aefcfd2304d8d2",
+          "pages": [
+            8,
+            9
+          ]
+        },
+        {
+          "id": "f932a138b7a21c79",
+          "document_id": "b046dd0297b6439785aefcfd2304d8d2",
+          "pages": [
+            14
+          ]
+        },
+        {
+          "id": "2d8e895570c3e48a",
+          "document_id": "b046dd0297b6439785aefcfd2304d8d2",
+          "pages": [
+            14,
+            15
+          ]
+        },
+        {
+          "id": "fb01c3155e7df41f",
+          "document_id": "b046dd0297b6439785aefcfd2304d8d2",
+          "pages": [
+            12,
+            13
+          ]
+        },
+        {
+          "id": "7b57021864adb54d",
+          "document_id": "b046dd0297b6439785aefcfd2304d8d2",
+          "pages": [
+            13,
+            14
+          ]
+        }
+      ]
+    },
+    {
+      "scope": "D3",
+      "question": "孕早期、孕中期和孕晚期如何调整每日能量需求？",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 219.06,
+      "returned": 5,
+      "snapshot_match": true,
+      "passed": true,
+      "top_chunks": [
+        {
+          "id": "8fe7c164b4df4efa",
+          "document_id": "fdf24f65950845eb9facff8fc53c6fa6",
+          "pages": [
+            12,
+            13
+          ]
+        },
+        {
+          "id": "70830a5c14160357",
+          "document_id": "fdf24f65950845eb9facff8fc53c6fa6",
+          "pages": [
+            6
+          ]
+        },
+        {
+          "id": "7cb65768b9863295",
+          "document_id": "fdf24f65950845eb9facff8fc53c6fa6",
+          "pages": [
+            11,
+            12
+          ]
+        },
+        {
+          "id": "ba4ed9723006d216",
+          "document_id": "fdf24f65950845eb9facff8fc53c6fa6",
+          "pages": [
+            9,
+            10
+          ]
+        },
+        {
+          "id": "6b0b23349dc07f58",
+          "document_id": "fdf24f65950845eb9facff8fc53c6fa6",
+          "pages": [
+            5,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "scope": "D4",
+      "question": "治疗维持期多久评估一次减重效果和代谢指标？",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 264.74,
+      "returned": 5,
+      "snapshot_match": true,
+      "passed": true,
+      "top_chunks": [
+        {
+          "id": "672293ed2d5d1218",
+          "document_id": "c646b9a20c864ba9bf2a61196f3c9f87",
+          "pages": [
+            4
+          ]
+        },
+        {
+          "id": "ef30442fd3450d64",
+          "document_id": "c646b9a20c864ba9bf2a61196f3c9f87",
+          "pages": [
+            10
+          ]
+        },
+        {
+          "id": "0c33300260fc5936",
+          "document_id": "c646b9a20c864ba9bf2a61196f3c9f87",
+          "pages": [
+            4,
+            5
+          ]
+        },
+        {
+          "id": "7a0f225b6c4394ec",
+          "document_id": "c646b9a20c864ba9bf2a61196f3c9f87",
+          "pages": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "a1765afb9d9dfb6d",
+          "document_id": "c646b9a20c864ba9bf2a61196f3c9f87",
+          "pages": [
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "scope": "D5",
+      "question": "可穿戴设备的数据能否用于临床诊断？",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 236.72,
+      "returned": 5,
+      "snapshot_match": true,
+      "passed": true,
+      "top_chunks": [
+        {
+          "id": "0bd32eeff095d718",
+          "document_id": "aa933a01eeea4770b57c6b8bf0f1ffd7",
+          "pages": [
+            18
+          ]
+        },
+        {
+          "id": "add1f4e84fee15d0",
+          "document_id": "aa933a01eeea4770b57c6b8bf0f1ffd7",
+          "pages": [
+            15,
+            16
+          ]
+        },
+        {
+          "id": "c126dbffa3a9bc05",
+          "document_id": "aa933a01eeea4770b57c6b8bf0f1ffd7",
+          "pages": [
+            17
+          ]
+        },
+        {
+          "id": "e1926524f9033253",
+          "document_id": "aa933a01eeea4770b57c6b8bf0f1ffd7",
+          "pages": [
+            12
+          ]
+        },
+        {
+          "id": "d212c36aa62bd64f",
+          "document_id": "aa933a01eeea4770b57c6b8bf0f1ffd7",
+          "pages": [
+            16
+          ]
+        }
+      ]
+    },
+    {
+      "scope": "ALL",
+      "question": "体重管理需要关注哪些生活方式？",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 359.0,
+      "returned": 5,
+      "snapshot_match": true,
+      "passed": true,
+      "top_chunks": [
+        {
+          "id": "f5a84d481cfc52d3",
+          "document_id": "aa933a01eeea4770b57c6b8bf0f1ffd7",
+          "pages": [
+            3,
+            4
+          ]
+        },
+        {
+          "id": "6b0b23349dc07f58",
+          "document_id": "fdf24f65950845eb9facff8fc53c6fa6",
+          "pages": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "96179459059351a1",
+          "document_id": "aa933a01eeea4770b57c6b8bf0f1ffd7",
+          "pages": [
+            18
+          ]
+        },
+        {
+          "id": "7777ba96d6c14fb0",
+          "document_id": "fdf24f65950845eb9facff8fc53c6fa6",
+          "pages": [
+            7,
+            8
+          ]
+        },
+        {
+          "id": "72623294f587065f",
+          "document_id": "aa933a01eeea4770b57c6b8bf0f1ffd7",
+          "pages": [
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scope": "ALL",
+      "question": "减重成功后怎样维持体重避免反弹？",
+      "http_status": 200,
+      "business_code": 0,
+      "duration_ms": 367.29,
+      "returned": 5,
+      "snapshot_match": true,
+      "passed": true,
+      "top_chunks": [
+        {
+          "id": "96179459059351a1",
+          "document_id": "aa933a01eeea4770b57c6b8bf0f1ffd7",
+          "pages": [
+            18
+          ]
+        },
+        {
+          "id": "2c0154b0beea979c",
+          "document_id": "b046dd0297b6439785aefcfd2304d8d2",
+          "pages": [
+            11,
+            12
+          ]
+        },
+        {
+          "id": "672293ed2d5d1218",
+          "document_id": "c646b9a20c864ba9bf2a61196f3c9f87",
+          "pages": [
+            4
+          ]
+        },
+        {
+          "id": "c08635632397e62f",
+          "document_id": "aa933a01eeea4770b57c6b8bf0f1ffd7",
+          "pages": [
+            5
+          ]
+        },
+        {
+          "id": "7e1e5bfc75f6341b",
+          "document_id": "dee3d40c5fd9439f93a7b5be76729dd4",
+          "pages": [
+            46,
+            47
+          ]
+        }
+      ]
+    }
+  ],
+  "passed": true
+}

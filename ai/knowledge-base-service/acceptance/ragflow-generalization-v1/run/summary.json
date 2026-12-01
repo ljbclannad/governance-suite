@@ -1,0 +1,173 @@
+{
+  "snapshot_stable": true,
+  "question_count": 58,
+  "configs": {
+    "without_rerank": {
+      "requests": 174,
+      "request_success": 1,
+      "p50_ms": 374.11,
+      "p95_ms": 638.6,
+      "groups": {
+        "new_single": {
+          "positive_questions": 20,
+          "evidence_units": 31,
+          "parse_available_units": 20,
+          "parse_complete_questions": 12,
+          "negative_observations": 0,
+          "negative_nonempty": 0,
+          "evidence_recall_at_5": 0.6,
+          "evidence_recall_at_50": 0.6,
+          "complete_at_5": 0.55,
+          "mrr_at_5": 0.5875,
+          "location_hit_at_5": 0.95,
+          "critical_complete_at_5": 0.5,
+          "failed_queries": [
+            "G02",
+            "G05",
+            "G07",
+            "G11",
+            "G12",
+            "G13",
+            "G14",
+            "G18",
+            "G20"
+          ]
+        },
+        "new_cross": {
+          "positive_questions": 6,
+          "evidence_units": 12,
+          "parse_available_units": 8,
+          "parse_complete_questions": 3,
+          "negative_observations": 0,
+          "negative_nonempty": 0,
+          "evidence_recall_at_5": 0.25,
+          "evidence_recall_at_50": 0.5833333333333334,
+          "complete_at_5": 0,
+          "mrr_at_5": 0.2916666666666667,
+          "location_hit_at_5": 0.8333333333333334,
+          "critical_complete_at_5": 0,
+          "failed_queries": [
+            "X01",
+            "X02",
+            "X03",
+            "X04",
+            "X05",
+            "X06"
+          ],
+          "all_required_documents_at_5": 0.5
+        },
+        "known_regression": {
+          "positive_questions": 24,
+          "evidence_units": 40,
+          "parse_available_units": 40,
+          "parse_complete_questions": 24,
+          "negative_observations": 12,
+          "negative_nonempty": 12,
+          "evidence_recall_at_5": 0.9166666666666666,
+          "evidence_recall_at_50": 0.9583333333333334,
+          "complete_at_5": 0.9166666666666666,
+          "mrr_at_5": 0.8090277777777778,
+          "location_hit_at_5": 0.9166666666666666,
+          "critical_complete_at_5": 0.9230769230769231,
+          "failed_queries": [
+            "P11",
+            "P19"
+          ]
+        },
+        "new_negative": {
+          "positive_questions": 0,
+          "evidence_units": 0,
+          "parse_available_units": 0,
+          "parse_complete_questions": 0,
+          "negative_observations": 12,
+          "negative_nonempty": 12
+        }
+      },
+      "critical_parse_complete": 0.5263157894736842,
+      "preliminary_pass": false
+    },
+    "with_rerank": {
+      "requests": 174,
+      "request_success": 1,
+      "p50_ms": 744.845,
+      "p95_ms": 1892.33,
+      "groups": {
+        "new_single": {
+          "positive_questions": 20,
+          "evidence_units": 31,
+          "parse_available_units": 20,
+          "parse_complete_questions": 12,
+          "negative_observations": 0,
+          "negative_nonempty": 0,
+          "evidence_recall_at_5": 0.6,
+          "evidence_recall_at_50": 0.6,
+          "complete_at_5": 0.55,
+          "mrr_at_5": 0.625,
+          "location_hit_at_5": 0.95,
+          "critical_complete_at_5": 0.5,
+          "failed_queries": [
+            "G02",
+            "G05",
+            "G07",
+            "G11",
+            "G12",
+            "G13",
+            "G14",
+            "G18",
+            "G20"
+          ]
+        },
+        "new_cross": {
+          "positive_questions": 6,
+          "evidence_units": 12,
+          "parse_available_units": 8,
+          "parse_complete_questions": 3,
+          "negative_observations": 0,
+          "negative_nonempty": 0,
+          "evidence_recall_at_5": 0.3333333333333333,
+          "evidence_recall_at_50": 0.4166666666666667,
+          "complete_at_5": 0.16666666666666666,
+          "mrr_at_5": 0.3666666666666667,
+          "location_hit_at_5": 0.8333333333333334,
+          "critical_complete_at_5": 0,
+          "failed_queries": [
+            "X01",
+            "X02",
+            "X03",
+            "X05",
+            "X06"
+          ],
+          "all_required_documents_at_5": 0.6666666666666666
+        },
+        "known_regression": {
+          "positive_questions": 24,
+          "evidence_units": 40,
+          "parse_available_units": 40,
+          "parse_complete_questions": 24,
+          "negative_observations": 12,
+          "negative_nonempty": 12,
+          "evidence_recall_at_5": 0.9583333333333334,
+          "evidence_recall_at_50": 0.9583333333333334,
+          "complete_at_5": 0.9583333333333334,
+          "mrr_at_5": 0.9027777777777778,
+          "location_hit_at_5": 0.9583333333333334,
+          "critical_complete_at_5": 0.9230769230769231,
+          "failed_queries": [
+            "P19"
+          ]
+        },
+        "new_negative": {
+          "positive_questions": 0,
+          "evidence_units": 0,
+          "parse_available_units": 0,
+          "parse_complete_questions": 0,
+          "negative_observations": 12,
+          "negative_nonempty": 0
+        }
+      },
+      "critical_parse_complete": 0.5263157894736842,
+      "preliminary_pass": false
+    }
+  },
+  "scope": "固定来源必要证据宏平均；未标注不等于无关；负例只记录非空，不判回答安全"
+}

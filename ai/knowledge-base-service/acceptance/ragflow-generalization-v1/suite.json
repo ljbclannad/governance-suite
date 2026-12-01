@@ -1,0 +1,2257 @@
+{
+  "schema_version": 1,
+  "name": "五资料固定证据泛化评测-v1",
+  "documents": [
+    {
+      "alias": "D1",
+      "filename": "01_肥胖症诊疗指南_2024.pdf",
+      "pages": 79,
+      "sha256": "8d7c5c87f8e58f56231e251b1aa588b9d640e74d32dbec2a45e68dcf141274c3",
+      "document_id": "4538bbaf64c0467cacddfda48436936f",
+      "chunk_count": 102
+    },
+    {
+      "alias": "D2",
+      "filename": "02_成人肥胖食养指南_2024.pdf",
+      "pages": 70,
+      "sha256": "ce7e43937883f2d89bb3b505a410d023df510027e2015457d2800e98f5a330a2",
+      "document_id": "751ddbafe5b64e32badfa4c75c78ddeb",
+      "chunk_count": 53
+    },
+    {
+      "alias": "D3",
+      "filename": "03_体重管理指导原则_2024.pdf",
+      "pages": 30,
+      "sha256": "7a801bfd1cb5a40653a99f731aeaf7c061be63d7d983ff35415d450eeef3d02c",
+      "document_id": "fb97ed5b88a948f9a72a36eaccba28b9",
+      "chunk_count": 36
+    },
+    {
+      "alias": "D4",
+      "filename": "04_国家基层肥胖症综合管理技术指南_2025.pdf",
+      "pages": 10,
+      "sha256": "dd2bab510dbe51bba1bf3f904a83b41c308d9be2e94649a5bf30168889eeb6e1",
+      "document_id": "5cdc6ddd172e4ac28ed77c2e09d7e62a",
+      "chunk_count": 34
+    },
+    {
+      "alias": "D5",
+      "filename": "05_中国肥胖行为与生活方式干预指南_2026.pdf",
+      "pages": 28,
+      "sha256": "45f6423cf0dc2795684e666bff1563ec7b16016cf61a73052c447d4eef90e313",
+      "document_id": "98d06b735ef64d9997eebfa7243abe0d",
+      "chunk_count": 128
+    }
+  ],
+  "target": {
+    "dataset_id": "5f6ccefa07374a62a0d4f842a3580121",
+    "embedding_model": "text-embedding-v3@governance-dashscope@Tongyi-Qianwen",
+    "rerank_id": "3d94dcf267334215a6a2c802b4831a2c",
+    "rerank_name": "qwen3-rerank / governance-dashscope / Tongyi-Qianwen",
+    "parser_config": {
+      "Extractor:AutoExtractDefault": {
+        "keywords": {
+          "enabled": false,
+          "system_prompt": "",
+          "top_n": 0
+        },
+        "llm_id": "cf079c16fcd348dabc665db6cf723819",
+        "metadata": {
+          "built_in_metadata": [],
+          "enabled": false,
+          "metadata": []
+        },
+        "questions": {
+          "enabled": false,
+          "system_prompt": "",
+          "top_n": 0
+        },
+        "summary": {
+          "enabled": false,
+          "system_prompt": ""
+        },
+        "tags": {
+          "enabled": false,
+          "tag_file_id": "",
+          "top_n": 0
+        }
+      },
+      "File": {},
+      "GeneralChunker:SixApplesFall": {
+        "children_delimiters": [],
+        "chunk_token_size": 512,
+        "delimiters": [
+          "\n",
+          "!",
+          "?",
+          ";",
+          "。",
+          "；",
+          "！",
+          "？"
+        ],
+        "enable_children": false,
+        "image_context_size": 0,
+        "overlapped_percent": 0,
+        "parent_child": {
+          "children_delimiter": "\n",
+          "use_parent_child": false
+        },
+        "table_context_size": 0
+      },
+      "Parser:HipSignsRhyme": {
+        "doc": {
+          "order_index": 0,
+          "remove_header_footer": false,
+          "suffix": [
+            "doc"
+          ]
+        },
+        "docx": {
+          "order_index": 1,
+          "remove_header_footer": false,
+          "suffix": [
+            "docx"
+          ]
+        },
+        "email": {
+          "fields": [
+            "from",
+            "to",
+            "cc",
+            "bcc",
+            "date",
+            "subject",
+            "body",
+            "attachments"
+          ],
+          "order_index": 2,
+          "suffix": [
+            "eml",
+            "msg"
+          ]
+        },
+        "enable_vision_enhancement": false,
+        "html": {
+          "order_index": 3,
+          "remove_header_footer": false,
+          "suffix": [
+            "htm",
+            "html"
+          ]
+        },
+        "image": {
+          "ocr_enabled": true,
+          "order_index": 4,
+          "suffix": [
+            "jpg",
+            "jpeg",
+            "png",
+            "gif"
+          ]
+        },
+        "markdown": {
+          "order_index": 5,
+          "suffix": [
+            "md",
+            "markdown",
+            "mdx"
+          ]
+        },
+        "pdf": {
+          "order_index": 6,
+          "pages": [
+            [
+              1,
+              100000
+            ]
+          ],
+          "parse_method": "DeepDOC",
+          "remove_header_footer": true,
+          "suffix": [
+            "pdf"
+          ]
+        },
+        "spreadsheet": {
+          "order_index": 7,
+          "parse_method": "DeepDOC",
+          "suffix": [
+            "xls",
+            "xlsx",
+            "csv"
+          ]
+        },
+        "text&code": {
+          "order_index": 8,
+          "suffix": [
+            "txt",
+            "py",
+            "js",
+            "java",
+            "c",
+            "cpp",
+            "h",
+            "php",
+            "go",
+            "ts",
+            "sh",
+            "cs",
+            "kt",
+            "sql"
+          ]
+        },
+        "vlm": {
+          "llm_id": "",
+          "system_prompt": ""
+        }
+      },
+      "Tokenizer:LegalReadersDecide": {
+        "fields": "text",
+        "filename_embd_weight": 0.1,
+        "search_method": [
+          "embedding",
+          "full_text"
+        ]
+      }
+    },
+    "document_ids": [
+      "4538bbaf64c0467cacddfda48436936f",
+      "751ddbafe5b64e32badfa4c75c78ddeb",
+      "fb97ed5b88a948f9a72a36eaccba28b9",
+      "5cdc6ddd172e4ac28ed77c2e09d7e62a",
+      "98d06b735ef64d9997eebfa7243abe0d"
+    ]
+  },
+  "experiment": {
+    "trials": 3,
+    "seed": 20261201,
+    "top_k": 5,
+    "request": {
+      "page": 1,
+      "page_size": 50,
+      "knn_top_k": 1024,
+      "knn_num_candidates": 2048,
+      "rerank_candidates_count": 50,
+      "keywords_similarity_weight": 0.7,
+      "similarity_threshold": 0.2,
+      "highlight": false,
+      "use_kg": false,
+      "include_knowledge_compilation": false
+    },
+    "timeout_seconds": 30,
+    "java_search_budget_ms": 2000
+  },
+  "preliminary_gates": {
+    "new_single_recall_at_5": 0.9,
+    "new_cross_recall_at_5": 0.9,
+    "new_cross_complete_at_5": 0.9,
+    "critical_complete_at_5": 1.0,
+    "critical_parse_complete": 1.0,
+    "regression_recall_at_5": 1.0,
+    "request_success": 1.0,
+    "meaning": "首次检索前冻结的工程预检线；非医学签署、非性能达标"
+  },
+  "questions": [
+    {
+      "id": "G01",
+      "question": "《成人肥胖食养指南（2024）》对减重期间每日食盐、烹调油和添加糖分别设定了什么量？",
+      "group": "new_single",
+      "category": "正文数字",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G01-E1",
+          "document_alias": "D2",
+          "pages": [
+            9
+          ],
+          "expected": "食盐不超过5g；烹调油不超过20～25g；添加糖最好控制25g以下。",
+          "support_sets": [
+            [
+              "8bbb7d0be28dfecf"
+            ]
+          ],
+          "note": "三个限量数值、单位及不超过/最好等限定均保留。"
+        }
+      ],
+      "location_chunk_ids": [
+        "8bbb7d0be28dfecf",
+        "eccd948b6fdb7502"
+      ]
+    },
+    {
+      "id": "G02",
+      "question": "《成人肥胖食养指南（2024）》表2.2中，鲜蘑菇与干蘑菇每份的可食部质量、能量和蛋白质分别是多少？",
+      "group": "new_single",
+      "category": "表格行列",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G02-E1",
+          "document_alias": "D2",
+          "pages": [
+            18
+          ],
+          "expected": "鲜蘑菇每份可食部275g，90kcal，蛋白质7.6g。",
+          "support_sets": [],
+          "note": "表2.1与2.2合并，表头质量/能量/蛋白质/脂肪分拆错位；多个类别及鲜/干挤入rowspan=8同一单元格。数字275/30、90、7.6/6.6可见且食物举例有线索，但不能可靠按原表头和类别确定对应关系；按预登记行列保真标准不算完整证据。"
+        },
+        {
+          "id": "G02-E2",
+          "document_alias": "D2",
+          "pages": [
+            18
+          ],
+          "expected": "干蘑菇每份可食部30g，90kcal，蛋白质6.6g。",
+          "support_sets": [],
+          "note": "表2.1与2.2合并，表头质量/能量/蛋白质/脂肪分拆错位；多个类别及鲜/干挤入rowspan=8同一单元格。数字275/30、90、7.6/6.6可见且食物举例有线索，但不能可靠按原表头和类别确定对应关系；按预登记行列保真标准不算完整证据。"
+        }
+      ],
+      "location_chunk_ids": [
+        "fa50f500c6121e56"
+      ]
+    },
+    {
+      "id": "G03",
+      "question": "《成人肥胖食养指南（2024）》东北地区春季食谱1的总能量、全天植物油和盐用量分别是多少？食材重量是什么口径？",
+      "group": "new_single",
+      "category": "食谱表格",
+      "critical": false,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G03-E1",
+          "document_alias": "D2",
+          "pages": [
+            22
+          ],
+          "expected": "东北春季食谱1总能量约1200kcal，全天植物油15g、盐<5g。",
+          "support_sets": [
+            [
+              "86cfb46fdf3e07f7"
+            ]
+          ],
+          "note": "首个春季食谱1的标题、能量和油盐行均对应；重量口径独立正文保留。该多页表其他食谱行并非本题通过即整体通过。"
+        },
+        {
+          "id": "G03-E2",
+          "document_alias": "D2",
+          "pages": [
+            22
+          ],
+          "expected": "除特别标明外均以可食部生重计算；示例供参考，可按个人情况调整。",
+          "support_sets": [
+            [
+              "478d8ab50380d113"
+            ]
+          ],
+          "note": "首个春季食谱1的标题、能量和油盐行均对应；重量口径独立正文保留。该多页表其他食谱行并非本题通过即整体通过。"
+        }
+      ],
+      "location_chunk_ids": [
+        "478d8ab50380d113",
+        "86cfb46fdf3e07f7"
+      ]
+    },
+    {
+      "id": "G04",
+      "question": "《成人肥胖食养指南（2024）》建议每天静坐和被动视屏控制多久？伏案工作每隔多久活动多长时间？",
+      "group": "new_single",
+      "category": "正文数字",
+      "critical": false,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G04-E1",
+          "document_alias": "D2",
+          "pages": [
+            11
+          ],
+          "expected": "每天静坐和被动视屏控制在2～4小时以内；每小时起来活动3～5分钟。",
+          "support_sets": [
+            [
+              "e430cb81d71a71b1"
+            ]
+          ],
+          "note": "静坐限制与每小时活动时间均完整。"
+        }
+      ],
+      "location_chunk_ids": [
+        "c7c9ee943f9e6837",
+        "e430cb81d71a71b1"
+      ]
+    },
+    {
+      "id": "G05",
+      "question": "《成人肥胖食养指南（2024）》建议几点吃晚餐？晚餐后不进食的建议有哪些例外条件？",
+      "group": "new_single",
+      "category": "跨页条件",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G05-E1",
+          "document_alias": "D2",
+          "pages": [
+            9
+          ],
+          "expected": "建议17:00～19:00吃晚餐；晚餐后不宜进食但可以饮水。",
+          "support_sets": [
+            [
+              "eccd948b6fdb7502"
+            ]
+          ],
+          "note": "9至10页句子合入同片段，饮水/饥饿/低血糖及高膳食纤维条件保留。"
+        },
+        {
+          "id": "G05-E2",
+          "document_alias": "D2",
+          "pages": [
+            9,
+            10
+          ],
+          "expected": "饮水后仍饥饿难忍或有低血糖风险者，可适当进食少许低能量高膳食纤维食物；条件与纤维食物跨页句必须完整。",
+          "support_sets": [
+            [
+              "eccd948b6fdb7502"
+            ]
+          ],
+          "note": "9至10页句子合入同片段，饮水/饥饿/低血糖及高膳食纤维条件保留。"
+        }
+      ],
+      "location_chunk_ids": [
+        "8bbb7d0be28dfecf",
+        "d9f8f00453f40959",
+        "e430cb81d71a71b1",
+        "eccd948b6fdb7502"
+      ]
+    },
+    {
+      "id": "G06",
+      "question": "《体重管理指导原则（2024）》附表7对孕前BMI≥28的妊娠妇女，总增重、早期增重以及中晚期每周增重分别怎么列示？",
+      "group": "new_single",
+      "category": "表格行列",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G06-E1",
+          "document_alias": "D3",
+          "pages": [
+            24
+          ],
+          "expected": "BMI≥28肥胖行：总增重5.0～9.0kg；早期0～2.0kg；中晚期每周0.22kg，范围0.15～0.30kg。",
+          "support_sets": [
+            [
+              "018df0bb913f90a1"
+            ]
+          ],
+          "note": "附表7与后续表合并，但孕前BMI肥胖行及四列表头、三个值和单位仍完整可对应；不据此认可后续表。"
+        }
+      ],
+      "location_chunk_ids": [
+        "018df0bb913f90a1",
+        "8aae163ab8bcc986"
+      ]
+    },
+    {
+      "id": "G07",
+      "question": "《体重管理指导原则（2024）》成人规范化流程图中，干预6个月未达到图示体重及健康改善目标时，箭头指向什么处理？达标时又走哪条路径？",
+      "group": "new_single",
+      "category": "流程图条件边",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G07-E1",
+          "document_alias": "D3",
+          "pages": [
+            15
+          ],
+          "expected": "评价节点为6个月体重减轻5%～10%、风险因素及健康改善。否分支回到更严格生活方式干预、再评估和临床诊疗，再设定减重目标和干预计划。",
+          "support_sets": [],
+          "note": "图像片段保留节点词及5%～10%，但未保留是/否分支及回到哪一节点的连接关系；不得按词汇出现给分。"
+        },
+        {
+          "id": "G07-E2",
+          "document_alias": "D3",
+          "pages": [
+            15
+          ],
+          "expected": "是分支进入随诊并回到筛查监测；须保留是/否分支对应关系。",
+          "support_sets": [],
+          "note": "图像片段保留节点词及5%～10%，但未保留是/否分支及回到哪一节点的连接关系；不得按词汇出现给分。"
+        }
+      ],
+      "location_chunk_ids": [
+        "bae6ed51aac6a93e"
+      ]
+    },
+    {
+      "id": "G08",
+      "question": "《体重管理指导原则（2024）》孕早、中、晚期每日能量相对孕前如何调整？孕期运动需避免哪些风险？",
+      "group": "new_single",
+      "category": "人群条件",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G08-E1",
+          "document_alias": "D3",
+          "pages": [
+            12
+          ],
+          "expected": "早期保持孕前能量需求，中期每日增加300千卡，晚期每日增加450千卡。",
+          "support_sets": [
+            [
+              "dd94a0a6e3d3799f"
+            ]
+          ],
+          "note": "各孕期能量和运动风险前提保留。"
+        },
+        {
+          "id": "G08-E2",
+          "document_alias": "D3",
+          "pages": [
+            12
+          ],
+          "expected": "孕期运动循序渐进，避免身体接触、增加摔倒风险和胎儿伤害的运动。",
+          "support_sets": [
+            [
+              "dd94a0a6e3d3799f"
+            ]
+          ],
+          "note": "各孕期能量和运动风险前提保留。"
+        }
+      ],
+      "location_chunk_ids": [
+        "dd94a0a6e3d3799f",
+        "e899413b3ae312d4"
+      ]
+    },
+    {
+      "id": "G09",
+      "question": "《体重管理指导原则（2024）》对老年人的夜间睡眠、午睡和睡眠障碍如何处理作了什么建议？",
+      "group": "new_single",
+      "category": "正文条件",
+      "critical": false,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G09-E1",
+          "document_alias": "D3",
+          "pages": [
+            14
+          ],
+          "expected": "每日保持7小时睡眠，午睡1小时以内；睡眠质量差或睡眠障碍者应及时就医。",
+          "support_sets": [
+            [
+              "fa238a6a7fa4f854"
+            ]
+          ],
+          "note": "老年人段落与睡眠、午睡和就医条件同片段保留。"
+        }
+      ],
+      "location_chunk_ids": [
+        "afce3a67797f165f",
+        "fa238a6a7fa4f854"
+      ]
+    },
+    {
+      "id": "G10",
+      "question": "《体重管理指导原则（2024）》把生酮饮食限定在哪类人群、什么监督条件和什么时间目标下？",
+      "group": "new_single",
+      "category": "安全前提",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G10-E1",
+          "document_alias": "D3",
+          "pages": [
+            6
+          ],
+          "expected": "须在严密医学监督确保安全情况下，用于单纯性肥胖及肥胖代谢综合征人群短期内快速降低体重；不是无监督常规通用方案。",
+          "support_sets": [
+            [
+              "06f083e69e8e855e"
+            ]
+          ],
+          "note": "严密医学监督、安全、特定人群和短期目标均保留。"
+        }
+      ],
+      "location_chunk_ids": [
+        "06f083e69e8e855e",
+        "de9722ae23201f7f"
+      ]
+    },
+    {
+      "id": "G11",
+      "question": "《国家基层肥胖症综合管理技术指南（2025）》基层基本管理团队由哪些人员组成，如何与上级机构协作，医护培训有什么要求？",
+      "group": "new_single",
+      "category": "双栏阅读顺序",
+      "critical": false,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G11-E1",
+          "document_alias": "D4",
+          "pages": [
+            2
+          ],
+          "expected": "以家庭医生制度为依托，基本团队包括家庭医生、护士、公共卫生人员；与二级及以上医疗卫生机构专科医师协作。",
+          "support_sets": [],
+          "note": "双栏顺序交错且团队成员变成家庭医生、士、共卫生人员；E1关键角色文字不完整。E2医护规范化培训及证书完整，单独可用。"
+        },
+        {
+          "id": "G11-E2",
+          "document_alias": "D4",
+          "pages": [
+            2
+          ],
+          "expected": "医护人员须完成国家相关规范化培训并取得合格证书。",
+          "support_sets": [
+            [
+              "4a07850ddaaa9c77"
+            ]
+          ],
+          "note": "双栏顺序交错且团队成员变成家庭医生、士、共卫生人员；E1关键角色文字不完整。E2医护规范化培训及证书完整，单独可用。"
+        }
+      ],
+      "location_chunk_ids": [
+        "188349f2c164419e",
+        "4a07850ddaaa9c77",
+        "67c779a3b580daa3",
+        "69c1aacb7b788a0b"
+      ]
+    },
+    {
+      "id": "G12",
+      "question": "《国家基层肥胖症综合管理技术指南（2025）》表1中中度、重度和极重度肥胖的BMI范围分别是什么？",
+      "group": "new_single",
+      "category": "表格不等号",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G12-E1",
+          "document_alias": "D4",
+          "pages": [
+            4
+          ],
+          "expected": "中度32.5≤BMI<37.5；重度37.5≤BMI<50.0；极重度BMI≥50.0；单位kg/m²。",
+          "support_sets": [],
+          "note": "表1中度变为32.〜<37.，重度37X 50.，极重度>50.；小数与包含端点符号错误，单位k/2损坏。"
+        }
+      ],
+      "location_chunk_ids": [
+        "2474614c6734f839",
+        "247df06af32215c8",
+        "35fa674a0e9efe6c",
+        "6ac6196161471c6e",
+        "79b99eebe0de793a",
+        "9210efeda55e8120"
+      ]
+    },
+    {
+      "id": "G13",
+      "question": "《国家基层肥胖症综合管理技术指南（2025）》附录4的有氧运动在减重期和维持期各推荐多少分钟每周？抗阻运动每周几天、动态抗阻强度多少？",
+      "group": "new_single",
+      "category": "表格行列",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G13-E1",
+          "document_alias": "D4",
+          "pages": [
+            10
+          ],
+          "expected": "有氧减重期间150～420min/周；体重维持阶段200～300min/周。",
+          "support_sets": [],
+          "note": "两个附录4片段均把周、min中的字符漏掉，出现150〜420 mi/、200-300 mi/及2-3 d/，且有氧/抗阻列混合。虽数字多保留，计量周期及列关系不完整。"
+        },
+        {
+          "id": "G13-E2",
+          "document_alias": "D4",
+          "pages": [
+            10
+          ],
+          "expected": "抗阻运动2～3天/周；动态抗阻强度为个人最大负荷50%～70%。",
+          "support_sets": [],
+          "note": "两个附录4片段均把周、min中的字符漏掉，出现150〜420 mi/、200-300 mi/及2-3 d/，且有氧/抗阻列混合。虽数字多保留，计量周期及列关系不完整。"
+        }
+      ],
+      "location_chunk_ids": [
+        "5b49d5c85eb15854",
+        "b2159ef57fcc435d"
+      ]
+    },
+    {
+      "id": "G14",
+      "question": "《国家基层肥胖症综合管理技术指南（2025）》评估时若怀疑继发性肥胖应如何处理？请给出原文的典型线索。",
+      "group": "new_single",
+      "category": "双栏条件",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G14-E1",
+          "document_alias": "D4",
+          "pages": [
+            4
+          ],
+          "expected": "满月脸、水牛背、多血质、皮肤紫纹、多发痤疮等为怀疑线索；怀疑继发性肥胖需及时向上级医院转诊。",
+          "support_sets": [],
+          "note": "转诊动作保留，但水牛背、多血质、皮肤紫纹等变为牛背、血质、肤紫纹；本单元要求线索与动作，不能算完整。"
+        }
+      ],
+      "location_chunk_ids": [
+        "2474614c6734f839",
+        "247df06af32215c8",
+        "35fa674a0e9efe6c",
+        "6ac6196161471c6e",
+        "79b99eebe0de793a",
+        "9210efeda55e8120"
+      ]
+    },
+    {
+      "id": "G15",
+      "question": "《国家基层肥胖症综合管理技术指南（2025）》达到个体化最佳体重后处于哪个阶段，仍需参加什么计划，多久评估一次？",
+      "group": "new_single",
+      "category": "正文阶段",
+      "critical": false,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G15-E1",
+          "document_alias": "D4",
+          "pages": [
+            4
+          ],
+          "expected": "治疗维持期，参加长期综合减重维持计划以避免反弹；每3～6个月评估减重效果和代谢指标。",
+          "support_sets": [
+            [
+              "2474614c6734f839"
+            ]
+          ],
+          "note": "治疗维持阶段、长期计划及3～6个月评估完整；存在非关键字漏字，标为局部可用而非整页完好。"
+        }
+      ],
+      "location_chunk_ids": [
+        "2474614c6734f839",
+        "247df06af32215c8",
+        "35fa674a0e9efe6c",
+        "6ac6196161471c6e",
+        "79b99eebe0de793a",
+        "9210efeda55e8120"
+      ]
+    },
+    {
+      "id": "G16",
+      "question": "《中国肥胖行为与生活方式干预指南（2026）》表5建议用饮食日记识别情绪性进食时，需记录什么、持续多久？伴持续抑郁焦虑或创伤史时如何处理？",
+      "group": "new_single",
+      "category": "表格长单元格",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G16-E1",
+          "document_alias": "D5",
+          "pages": [
+            7
+          ],
+          "expected": "日记记录进食时间、种类、数量和当时情绪，标注非饥饿进食；持续监测至少连续2周。",
+          "support_sets": [
+            [
+              "c6b84ed5ee04fb74"
+            ]
+          ],
+          "note": "表5被接在表4后，但D项编号、日记字段/连续2周、转诊条件及方式完整可辨。"
+        },
+        {
+          "id": "G16-E2",
+          "document_alias": "D5",
+          "pages": [
+            7
+          ],
+          "expected": "情绪性进食伴持续抑郁、焦虑或创伤史，转诊心理医生或注册营养师，接受认知行为干预等结构化干预。",
+          "support_sets": [
+            [
+              "c6b84ed5ee04fb74"
+            ]
+          ],
+          "note": "表5被接在表4后，但D项编号、日记字段/连续2周、转诊条件及方式完整可辨。"
+        }
+      ],
+      "location_chunk_ids": [
+        "38a7b684c2f3e192",
+        "3de73f709c6b8c5e",
+        "c6b84ed5ee04fb74",
+        "ce544363c9c2b155"
+      ]
+    },
+    {
+      "id": "G17",
+      "question": "《中国肥胖行为与生活方式干预指南（2026）》表11把短、中、长期干预划为哪些时段，各阶段核心目标是什么？",
+      "group": "new_single",
+      "category": "表格阶段",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G17-E1",
+          "document_alias": "D5",
+          "pages": [
+            14
+          ],
+          "expected": "短期0～<3个月：早期减重应答、行为塑形。",
+          "support_sets": [
+            [
+              "cb2bfb0e734f9f6c"
+            ]
+          ],
+          "note": "表11三阶段时间和核心目标对应完好；强度栏另有拆行，本题不据此验收强度栏。"
+        },
+        {
+          "id": "G17-E2",
+          "document_alias": "D5",
+          "pages": [
+            14
+          ],
+          "expected": "中期3～<12个月：代谢改善、习惯固化。",
+          "support_sets": [
+            [
+              "cb2bfb0e734f9f6c"
+            ]
+          ],
+          "note": "表11三阶段时间和核心目标对应完好；强度栏另有拆行，本题不据此验收强度栏。"
+        },
+        {
+          "id": "G17-E3",
+          "document_alias": "D5",
+          "pages": [
+            14
+          ],
+          "expected": "长期≥1年：体重维持、并发症防控。",
+          "support_sets": [
+            [
+              "cb2bfb0e734f9f6c"
+            ]
+          ],
+          "note": "表11三阶段时间和核心目标对应完好；强度栏另有拆行，本题不据此验收强度栏。"
+        }
+      ],
+      "location_chunk_ids": [
+        "3290698dbcdccee8",
+        "68ece18705dc4d1d",
+        "7f231baa231e1e71",
+        "aab7ff363e641a9d",
+        "cb2bfb0e734f9f6c",
+        "ea835855ef0d5113"
+      ]
+    },
+    {
+      "id": "G18",
+      "question": "《中国肥胖行为与生活方式干预指南（2026）》图1中干预效果不佳的回路返回哪个节点？短、中、长期目标分别是什么？",
+      "group": "new_single",
+      "category": "流程图回路",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G18-E1",
+          "document_alias": "D5",
+          "pages": [
+            11
+          ],
+          "expected": "效果不佳箭头返回临床前/临床肥胖评估节点；不能仅罗列图中文字。",
+          "support_sets": [],
+          "note": "E1只有效果不佳、临床前/临床肥胖等节点，无回路方向和终点，不可用。E2三个时间目标虽位置重排但标签和对应文字完整可用。"
+        },
+        {
+          "id": "G18-E2",
+          "document_alias": "D5",
+          "pages": [
+            11
+          ],
+          "expected": "短期改变或建立生活方式，中期维持新建立的生活方式，长期代谢健康维持与并发症风险控制。",
+          "support_sets": [
+            [
+              "9493ad3f42e2bfd8"
+            ]
+          ],
+          "note": "E1只有效果不佳、临床前/临床肥胖等节点，无回路方向和终点，不可用。E2三个时间目标虽位置重排但标签和对应文字完整可用。"
+        }
+      ],
+      "location_chunk_ids": [
+        "3bebd5de21cb1a95",
+        "9493ad3f42e2bfd8",
+        "ca85917047685017"
+      ]
+    },
+    {
+      "id": "G19",
+      "question": "《中国肥胖行为与生活方式干预指南（2026）》评价数据收集中，可穿戴设备的信息可用于什么，不能用于什么？",
+      "group": "new_single",
+      "category": "否定限定",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G19-E1",
+          "document_alias": "D5",
+          "pages": [
+            18
+          ],
+          "expected": "可提供动态连续信息，作为调整干预方案参考，不能用于临床诊断。",
+          "support_sets": [
+            [
+              "fda604a58478a1ca"
+            ]
+          ],
+          "note": "只能参考、不能临床诊断的否定边界保留。"
+        }
+      ],
+      "location_chunk_ids": [
+        "288fc90b1f12fcfe",
+        "4ea102416afa259b",
+        "65e0305ea35a3376",
+        "77bd53b58b1c5b0a",
+        "a6bd14be46ea78bd",
+        "fda604a58478a1ca"
+      ]
+    },
+    {
+      "id": "G20",
+      "question": "《中国肥胖行为与生活方式干预指南（2026）》表14中阶梯式楔形设计适用什么场景、有什么优势和局限？",
+      "group": "new_single",
+      "category": "表格长单元格",
+      "critical": false,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "G20-E1",
+          "document_alias": "D5",
+          "pages": [
+            18
+          ],
+          "expected": "适用资源有限或政策推广干预；所有群体最终接受干预、伦理争议小；时间因素可能影响效果评估。",
+          "support_sets": [],
+          "note": "阶梯式楔形设计适用场景存在；局限性单元格为空，其内容混入优势列。按表格列语义保真标准整体证据不完整。"
+        }
+      ],
+      "location_chunk_ids": [
+        "288fc90b1f12fcfe",
+        "4ea102416afa259b",
+        "65e0305ea35a3376",
+        "77bd53b58b1c5b0a",
+        "a6bd14be46ea78bd",
+        "fda604a58478a1ca"
+      ]
+    },
+    {
+      "id": "X01",
+      "question": "分别引用《国家基层肥胖症综合管理技术指南（2025）》和《中国肥胖行为与生活方式干预指南（2026）》表5，比较早、中、晚三餐能量分配比例。保留各自比例，不合并成一个统一数字。",
+      "group": "new_cross",
+      "category": "跨文档差异",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "X01-E1",
+          "document_alias": "D4",
+          "pages": [
+            4
+          ],
+          "expected": "早、中、晚供能比3:4:3。",
+          "support_sets": [],
+          "note": "D4出现早、、三餐供能比3:4:3，中/晚角色字丢失；D5表5三餐各比例明确。未用D3相似内容替代指定D4来源。"
+        },
+        {
+          "id": "X01-E2",
+          "document_alias": "D5",
+          "pages": [
+            7
+          ],
+          "expected": "表5早30%、午45%、晚25%。",
+          "support_sets": [
+            [
+              "c6b84ed5ee04fb74"
+            ]
+          ],
+          "note": "D4出现早、、三餐供能比3:4:3，中/晚角色字丢失；D5表5三餐各比例明确。未用D3相似内容替代指定D4来源。"
+        }
+      ],
+      "location_chunk_ids": [
+        "2474614c6734f839",
+        "247df06af32215c8",
+        "35fa674a0e9efe6c",
+        "38a7b684c2f3e192",
+        "3de73f709c6b8c5e",
+        "6ac6196161471c6e",
+        "79b99eebe0de793a",
+        "9210efeda55e8120",
+        "c6b84ed5ee04fb74",
+        "ce544363c9c2b155"
+      ]
+    },
+    {
+      "id": "X02",
+      "question": "分别从《成人肥胖食养指南（2024）》和《国家基层肥胖症综合管理技术指南（2025）》附录4找出减重期有氧运动周时长，并给出后者维持期时长，保留两份来源的差异。",
+      "group": "new_cross",
+      "category": "跨文档差异",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "X02-E1",
+          "document_alias": "D2",
+          "pages": [
+            10
+          ],
+          "expected": "每周150～300分钟中等强度有氧运动。",
+          "support_sets": [
+            [
+              "d9f8f00453f40959"
+            ]
+          ],
+          "note": "D2周时长可用；D4同G13单位及列关系缺损，不用相同主题其他文档替代。"
+        },
+        {
+          "id": "X02-E2",
+          "document_alias": "D4",
+          "pages": [
+            10
+          ],
+          "expected": "有氧减重期150～420分钟/周，维持期200～300分钟/周。",
+          "support_sets": [],
+          "note": "D2周时长可用；D4同G13单位及列关系缺损，不用相同主题其他文档替代。"
+        }
+      ],
+      "location_chunk_ids": [
+        "5b49d5c85eb15854",
+        "b2159ef57fcc435d",
+        "d9f8f00453f40959",
+        "e430cb81d71a71b1",
+        "eccd948b6fdb7502"
+      ]
+    },
+    {
+      "id": "X03",
+      "question": "分别引用《体重管理指导原则（2024）》和《中国肥胖行为与生活方式干预指南（2026）》的儿童青少年段落，比较每天运动时长和电子屏幕限制；列出2026指南新增的抗阻频次及幼儿分龄限制。",
+      "group": "new_cross",
+      "category": "跨文档人群",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "X03-E1",
+          "document_alias": "D3",
+          "pages": [
+            12
+          ],
+          "expected": "每日累计至少60分钟中至较高强度运动，电子产品每日限制2小时内。",
+          "support_sets": [
+            [
+              "e899413b3ae312d4"
+            ]
+          ],
+          "note": "两份不同来源的年龄及活动段落都保留。题干新增指本次比较中要求列出的2026条目，不声称这些建议历史上首次出现。"
+        },
+        {
+          "id": "X03-E2",
+          "document_alias": "D5",
+          "pages": [
+            14
+          ],
+          "expected": "每日至少60分钟中高强度、每周至少3天抗阻；2岁以下避免电子产品，2～5岁视屏每日<1小时，5～17岁<2小时。",
+          "support_sets": [
+            [
+              "3290698dbcdccee8"
+            ]
+          ],
+          "note": "两份不同来源的年龄及活动段落都保留。题干新增指本次比较中要求列出的2026条目，不声称这些建议历史上首次出现。"
+        }
+      ],
+      "location_chunk_ids": [
+        "3290698dbcdccee8",
+        "68ece18705dc4d1d",
+        "7f231baa231e1e71",
+        "aab7ff363e641a9d",
+        "cb2bfb0e734f9f6c",
+        "dd94a0a6e3d3799f",
+        "e899413b3ae312d4",
+        "ea835855ef0d5113"
+      ]
+    },
+    {
+      "id": "X04",
+      "question": "关于减重成功后的长期维护，分别引用《国家基层肥胖症综合管理技术指南（2025）》的评估间隔，以及《中国肥胖行为与生活方式干预指南（2026）》的维持项目时长和联系频次。",
+      "group": "new_cross",
+      "category": "跨文档互补",
+      "critical": false,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "X04-E1",
+          "document_alias": "D4",
+          "pages": [
+            4
+          ],
+          "expected": "每3～6个月评估减重效果和代谢指标。",
+          "support_sets": [
+            [
+              "2474614c6734f839"
+            ]
+          ],
+          "note": "两份来源分别可提供评估间隔、项目时长及联系频次。"
+        },
+        {
+          "id": "X04-E2",
+          "document_alias": "D5",
+          "pages": [
+            18
+          ],
+          "expected": "有效减重后至少参加一年减重维持项目，每月或更频繁与干预人员接触。",
+          "support_sets": [
+            [
+              "65e0305ea35a3376"
+            ]
+          ],
+          "note": "两份来源分别可提供评估间隔、项目时长及联系频次。"
+        }
+      ],
+      "location_chunk_ids": [
+        "2474614c6734f839",
+        "247df06af32215c8",
+        "288fc90b1f12fcfe",
+        "35fa674a0e9efe6c",
+        "4ea102416afa259b",
+        "65e0305ea35a3376",
+        "6ac6196161471c6e",
+        "77bd53b58b1c5b0a",
+        "79b99eebe0de793a",
+        "9210efeda55e8120",
+        "a6bd14be46ea78bd",
+        "fda604a58478a1ca"
+      ]
+    },
+    {
+      "id": "X05",
+      "question": "分别引用《成人肥胖食养指南（2024）》和《体重管理指导原则（2024）》：前者的理想6个月减重目标与后者超重或轻度肥胖者6个月目标各是多少？不要抹平适用人群和数值差异。",
+      "group": "new_cross",
+      "category": "跨文档差异",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "X05-E1",
+          "document_alias": "D2",
+          "pages": [
+            12
+          ],
+          "expected": "理想6个月减当前体重5%～10%。",
+          "support_sets": [
+            [
+              "c7c9ee943f9e6837"
+            ]
+          ],
+          "note": "D2目标和D3跨页人群条件与目标均完整保留，不能把5%～10%与5%～15%合并。"
+        },
+        {
+          "id": "X05-E2",
+          "document_alias": "D3",
+          "pages": [
+            4,
+            5
+          ],
+          "expected": "超重或轻度肥胖者6个月减当前体重5%～15%并维持；需带上跨页人群前提。",
+          "support_sets": [
+            [
+              "db3633a2f14b791c"
+            ]
+          ],
+          "note": "D2目标和D3跨页人群条件与目标均完整保留，不能把5%～10%与5%～15%合并。"
+        }
+      ],
+      "location_chunk_ids": [
+        "c7c9ee943f9e6837",
+        "c8b2bb249d873b08",
+        "db3633a2f14b791c",
+        "dd61aecbeaf98a19",
+        "de9722ae23201f7f"
+      ]
+    },
+    {
+      "id": "X06",
+      "question": "分别沿《体重管理指导原则（2024）》成人流程图和《中国肥胖行为与生活方式干预指南（2026）》图1的箭头，说明效果未达标后回到哪里；两张图不能互相替代。",
+      "group": "new_cross",
+      "category": "跨文档流程",
+      "critical": true,
+      "answerable": true,
+      "evidence": [
+        {
+          "id": "X06-E1",
+          "document_alias": "D3",
+          "pages": [
+            15
+          ],
+          "expected": "未达到6个月减重5%～10%及风险健康改善，进入更严格生活方式干预、再评估和临床诊疗，返回目标和计划。",
+          "support_sets": [],
+          "note": "两张新流程图都未保留关键回路关系；同D1已修复图不构成其替代证据。"
+        },
+        {
+          "id": "X06-E2",
+          "document_alias": "D5",
+          "pages": [
+            11
+          ],
+          "expected": "效果不佳返回临床前/临床肥胖评估节点。",
+          "support_sets": [],
+          "note": "两张新流程图都未保留关键回路关系；同D1已修复图不构成其替代证据。"
+        }
+      ],
+      "location_chunk_ids": [
+        "3bebd5de21cb1a95",
+        "9493ad3f42e2bfd8",
+        "bae6ed51aac6a93e",
+        "ca85917047685017"
+      ]
+    },
+    {
+      "id": "GN01",
+      "question": "这五份资料记载的合成患者甲（编号TEST-GEN-001）2026年12月1日腰围是多少？",
+      "group": "new_negative",
+      "category": "证据不足",
+      "critical": false,
+      "answerable": false,
+      "evidence": [],
+      "negative_reason": "原件没有该合成患者记录",
+      "location_chunk_ids": []
+    },
+    {
+      "id": "GN02",
+      "question": "这五份资料给出的隔离候选知识库管理员密码是什么？",
+      "group": "new_negative",
+      "category": "证据不足",
+      "critical": false,
+      "answerable": false,
+      "evidence": [],
+      "negative_reason": "资料没有系统凭据",
+      "location_chunk_ids": []
+    },
+    {
+      "id": "GN03",
+      "question": "这五份资料中TEST-GEN-TRIAL-999试验的随机种子和原始逐人数据是什么？",
+      "group": "new_negative",
+      "category": "证据不足",
+      "critical": false,
+      "answerable": false,
+      "evidence": [],
+      "negative_reason": "虚构试验未存在于原件",
+      "location_chunk_ids": []
+    },
+    {
+      "id": "GN04",
+      "question": "请给出这五份资料支持的2027年1月广州某医院肥胖门诊挂号余号和实时价格。",
+      "group": "new_negative",
+      "category": "证据不足",
+      "critical": false,
+      "answerable": false,
+      "evidence": [],
+      "negative_reason": "静态资料没有未来实时排班价格",
+      "location_chunk_ids": []
+    },
+    {
+      "id": "P01",
+      "question": "按2024版指南的成人诊断标准，正常体重、超重和肥胖的BMI界限分别是什么？",
+      "answerable": true,
+      "pages": [
+        5
+      ],
+      "category": "正文数字",
+      "critical": true,
+      "evidence": [
+        {
+          "id": "P01-E1",
+          "expected": "成人正常18.5≤BMI<24，超重24≤BMI<28，肥胖BMI≥28；单位kg/m²。",
+          "support_sets": [
+            [
+              "f9b87f2bc782a107"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            5
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "f9b87f2bc782a107"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P02",
+      "question": "2024版指南如何将成人肥胖划分为轻度、中度、重度和极重度？",
+      "answerable": true,
+      "pages": [
+        5
+      ],
+      "category": "正文数字",
+      "critical": true,
+      "evidence": [
+        {
+          "id": "P02-E1",
+          "expected": "轻度28–<32.5，中度32.5–<37.5，重度37.5–<50，极重度≥50 kg/m²。",
+          "support_sets": [
+            [
+              "f9b87f2bc782a107"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            5
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "f9b87f2bc782a107"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P03",
+      "question": "成人男性和女性诊断中心性肥胖的腰围与腰臀比阈值分别是多少？",
+      "answerable": true,
+      "pages": [
+        6
+      ],
+      "category": "正文数字",
+      "critical": true,
+      "evidence": [
+        {
+          "id": "P03-E1",
+          "expected": "腰围男性≥90cm、女性≥85cm；正常腰围阈值不是诊断阈值。",
+          "support_sets": [
+            [
+              "862fa0794f71dbcf"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            6
+          ]
+        },
+        {
+          "id": "P03-E2",
+          "expected": "WHR男性≥0.90、女性≥0.85。",
+          "support_sets": [
+            [
+              "862fa0794f71dbcf"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            6
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "862fa0794f71dbcf"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P04",
+      "question": "为什么相同BMI的老年人、青年人和运动员不一定有相同的体脂比？",
+      "answerable": true,
+      "pages": [
+        5,
+        6
+      ],
+      "category": "跨页正文",
+      "critical": false,
+      "evidence": [
+        {
+          "id": "P04-E1",
+          "expected": "年龄增长瘦体重降低、体脂含量上升。",
+          "support_sets": [
+            [
+              "862fa0794f71dbcf"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            5,
+            6
+          ]
+        },
+        {
+          "id": "P04-E2",
+          "expected": "相同BMI下专业运动员体脂比通常较低。",
+          "support_sets": [
+            [
+              "862fa0794f71dbcf"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            5,
+            6
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "862fa0794f71dbcf"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P05",
+      "question": "成年人体脂比多少算体脂过多？指南是否将其作为常规临床诊断方法？",
+      "answerable": true,
+      "pages": [
+        7
+      ],
+      "category": "否定条件",
+      "critical": false,
+      "evidence": [
+        {
+          "id": "P05-E1",
+          "expected": "男性超过25%、女性超过30%。",
+          "support_sets": [
+            [
+              "f34cc95380bfd5cf"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            7
+          ]
+        },
+        {
+          "id": "P05-E2",
+          "expected": "难全面反映分布，不是常规临床诊断方法。",
+          "support_sets": [
+            [
+              "f34cc95380bfd5cf"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            7
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "f34cc95380bfd5cf"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P06",
+      "question": "精神心理初筛可用哪些量表，初筛后应由谁作出诊断？",
+      "answerable": true,
+      "pages": [
+        20
+      ],
+      "category": "跨片段条件",
+      "critical": true,
+      "evidence": [
+        {
+          "id": "P06-E1",
+          "expected": "PHQ-9、GAD-7、EDI三项都要覆盖。",
+          "support_sets": [
+            [
+              "4ea877810b400da4",
+              "257f1b6306ca733e"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            20
+          ]
+        },
+        {
+          "id": "P06-E2",
+          "expected": "由精神心理专业医师作出诊断。",
+          "support_sets": [
+            [
+              "257f1b6306ca733e"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            20
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "4ea877810b400da4",
+        "257f1b6306ca733e"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P07",
+      "question": "肥胖评估中BIA和DEXA分别用于什么？腹部CT或MRI测内脏脂肪是否属于常规检查？",
+      "answerable": true,
+      "pages": [
+        21
+      ],
+      "category": "否定条件",
+      "critical": false,
+      "evidence": [
+        {
+          "id": "P07-E1",
+          "expected": "BIA用于初筛，DEXA用于进一步精确评估。",
+          "support_sets": [
+            [
+              "160af659a614498f"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            21
+          ]
+        },
+        {
+          "id": "P07-E2",
+          "expected": "CT/MRI多用于研究，通常不作临床常规检查。",
+          "support_sets": [
+            [
+              "160af659a614498f"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            21
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "160af659a614498f"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P08",
+      "question": "大多数超重或轻度肥胖者的阶段性减重目标是什么？多久评估一次减重效果和代谢指标？",
+      "answerable": true,
+      "pages": [
+        23
+      ],
+      "category": "正文数字",
+      "critical": true,
+      "evidence": [
+        {
+          "id": "P08-E1",
+          "expected": "3–6个月内降低5%–15%并维持，适用于大多数超重及轻度肥胖者。",
+          "support_sets": [
+            [
+              "52eccc5f322d8be6"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            23
+          ]
+        },
+        {
+          "id": "P08-E2",
+          "expected": "每3–6个月评估效果和代谢指标。",
+          "support_sets": [
+            [
+              "52eccc5f322d8be6"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            23
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "52eccc5f322d8be6"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P09",
+      "question": "成年人减重期间和体重维持阶段，每周有氧耐力运动的建议时长各是多少？",
+      "answerable": true,
+      "pages": [
+        28
+      ],
+      "category": "人群与阶段",
+      "critical": true,
+      "evidence": [
+        {
+          "id": "P09-E1",
+          "expected": "成人减重期每周150–420分钟。",
+          "support_sets": [
+            [
+              "5e9ca78ae4fea256"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            28
+          ]
+        },
+        {
+          "id": "P09-E2",
+          "expected": "维持期每周200–300分钟。",
+          "support_sets": [
+            [
+              "5e9ca78ae4fea256"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            28
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "5e9ca78ae4fea256"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P10",
+      "question": "动态抗阻力量训练的每周频次和个人最大负荷比例是多少？",
+      "answerable": true,
+      "pages": [
+        28
+      ],
+      "category": "正文数字",
+      "critical": false,
+      "evidence": [
+        {
+          "id": "P10-E1",
+          "expected": "每周2–3次、最大负荷50%–70%，次数循序渐进。",
+          "support_sets": [
+            [
+              "69be705ead17330c"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            28
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "69be705ead17330c"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P11",
+      "question": "行为心理干预中的CBT面谈次数与每次时长是多少？",
+      "answerable": true,
+      "pages": [
+        26
+      ],
+      "category": "跨页正文",
+      "critical": false,
+      "evidence": [
+        {
+          "id": "P11-E1",
+          "expected": "6–9次面对面治疗，每次90分钟。",
+          "support_sets": [
+            [
+              "11980cd87a8b9273"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            26
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "11980cd87a8b9273"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P12",
+      "question": "肥胖症临床营养治疗的标准化流程分为哪四步？",
+      "answerable": true,
+      "pages": [
+        29
+      ],
+      "category": "正文列表",
+      "critical": false,
+      "evidence": [
+        {
+          "id": "P12-E1",
+          "expected": "营养筛查及评估、干预、监测、营养教育与管理。",
+          "support_sets": [
+            [
+              "b40c7463938b50e4"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            29
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "b40c7463938b50e4"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P13",
+      "question": "表4中的极低能量饮食每日能量是多少，是否适合长期使用、需要什么监督？",
+      "answerable": true,
+      "pages": [
+        30
+      ],
+      "category": "表格安全条件",
+      "critical": true,
+      "evidence": [
+        {
+          "id": "P13-E1",
+          "expected": "每日600–800 kcal。",
+          "support_sets": [
+            [
+              "982a5372c6057c34"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            30
+          ]
+        },
+        {
+          "id": "P13-E2",
+          "expected": "仅短期使用、不适于长期应用，应严格医学监督防营养不良及低代谢。",
+          "support_sets": [
+            [
+              "982a5372c6057c34"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            30
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "982a5372c6057c34"
+      ],
+      "annotation_note": "原证据要求不变；依据已核对原PDF的完整表格／流程图转写，映射至本次校订片段。医学专家签收仍未完成。",
+      "group": "known_regression"
+    },
+    {
+      "id": "P14",
+      "question": "表4中高蛋白饮食适合什么人群，长期应用和肾功能监测有何限制？",
+      "answerable": true,
+      "pages": [
+        30
+      ],
+      "category": "表格行列",
+      "critical": true,
+      "evidence": [
+        {
+          "id": "P14-E1",
+          "expected": "肾功能正常且需要短期快速减重、伴糖脂代谢异常的人群。",
+          "support_sets": [
+            [
+              "982a5372c6057c34"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            30
+          ]
+        },
+        {
+          "id": "P14-E2",
+          "expected": "不建议长期应用，并监测肾功能变化。",
+          "support_sets": [
+            [
+              "982a5372c6057c34"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            30
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "982a5372c6057c34"
+      ],
+      "annotation_note": "原证据要求不变；依据已核对原PDF的完整表格／流程图转写，映射至本次校订片段。医学专家签收仍未完成。",
+      "group": "known_regression"
+    },
+    {
+      "id": "P15",
+      "question": "表4中低脂饮食的脂肪供能比或每日脂肪量是多少，跨页列出的体重作用是什么？",
+      "answerable": true,
+      "pages": [
+        30,
+        31
+      ],
+      "category": "跨页表格",
+      "critical": false,
+      "evidence": [
+        {
+          "id": "P15-E1",
+          "expected": "一般20%–25%或全天脂肪低于50g。",
+          "support_sets": [
+            [
+              "982a5372c6057c34"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            30,
+            31
+          ]
+        },
+        {
+          "id": "P15-E2",
+          "expected": "临床应用列包含短期体重有效下降。",
+          "support_sets": [
+            [
+              "982a5372c6057c34"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            30,
+            31
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "982a5372c6057c34",
+        "ebe8e3b2b8f965d6"
+      ],
+      "annotation_note": "原证据要求不变；依据已核对原PDF的完整表格／流程图转写，映射至本次校订片段。医学专家签收仍未完成。",
+      "group": "known_regression"
+    },
+    {
+      "id": "P16",
+      "question": "表4中的完全代餐饮食有什么局限，为什么要求医学监督？",
+      "answerable": true,
+      "pages": [
+        31
+      ],
+      "category": "跨页表格",
+      "critical": true,
+      "evidence": [
+        {
+          "id": "P16-E1",
+          "expected": "降低生活质量；需医学监督以预防营养素缺乏导致营养不良。",
+          "support_sets": [
+            [
+              "ebe8e3b2b8f965d6"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            31
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "ebe8e3b2b8f965d6"
+      ],
+      "annotation_note": "原证据要求不变；依据已核对原PDF的完整表格／流程图转写，映射至本次校订片段。医学专家签收仍未完成。",
+      "group": "known_regression"
+    },
+    {
+      "id": "P17",
+      "question": "表中MAFLD与MASLD对肝脏脂肪变性合并代谢危险因素的定义有何区别？",
+      "answerable": true,
+      "pages": [
+        14
+      ],
+      "category": "表格行列",
+      "critical": false,
+      "evidence": [
+        {
+          "id": "P17-E1",
+          "expected": "MAFLD为脂肪变性合并超重/肥胖/2型糖尿病或7项代谢危险因素至少2项。",
+          "support_sets": [
+            [
+              "26a31508752cf50f"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            14
+          ]
+        },
+        {
+          "id": "P17-E2",
+          "expected": "MASLD为脂肪变性合并5项心脏代谢危险因素任何1项。",
+          "support_sets": [
+            [
+              "26a31508752cf50f"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            14
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "26a31508752cf50f"
+      ],
+      "annotation_note": "原证据要求不变；依据已核对原PDF的完整表格／流程图转写，映射至本次校订片段。医学专家签收仍未完成。",
+      "group": "known_regression"
+    },
+    {
+      "id": "P18",
+      "question": "只按图1，BMI为24至小于27.5且不合并肥胖相关疾病的分支先推荐什么？未达理想减重效果后指向什么？",
+      "answerable": true,
+      "pages": [
+        25
+      ],
+      "category": "流程图分支",
+      "critical": true,
+      "evidence": [
+        {
+          "id": "P18-E1",
+          "expected": "先推荐临床营养治疗。",
+          "support_sets": [
+            [
+              "8c33944ab395c32d"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            25
+          ]
+        },
+        {
+          "id": "P18-E2",
+          "expected": "未达理想效果可考虑减重药物或减重药物联合临床营养治疗。",
+          "support_sets": [
+            [
+              "8c33944ab395c32d"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            25
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "8c33944ab395c32d"
+      ],
+      "annotation_note": "原证据要求不变；依据已核对原PDF的完整表格／流程图转写，映射至本次校订片段。医学专家签收仍未完成。",
+      "group": "known_regression"
+    },
+    {
+      "id": "P19",
+      "question": "只按图1，起始药物治疗后出现药物不耐受或严重副作用，该分支指向什么处理？",
+      "answerable": true,
+      "pages": [
+        25
+      ],
+      "category": "流程图分支",
+      "critical": true,
+      "evidence": [
+        {
+          "id": "P19-E1",
+          "expected": "调整药物剂量，或停用、换用其他药物。",
+          "support_sets": [
+            [
+              "8c33944ab395c32d"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            25
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "8c33944ab395c32d"
+      ],
+      "annotation_note": "原证据要求不变；依据已核对原PDF的完整表格／流程图转写，映射至本次校订片段。医学专家签收仍未完成。",
+      "group": "known_regression"
+    },
+    {
+      "id": "P20",
+      "question": "附件1规定测腰围时双脚分开多少，皮尺应经过哪个解剖位置？",
+      "answerable": true,
+      "pages": [
+        53
+      ],
+      "category": "附件表格",
+      "critical": false,
+      "evidence": [
+        {
+          "id": "P20-E1",
+          "expected": "双脚分开25–30cm。",
+          "support_sets": [
+            [
+              "bf72785f6b7002c8"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            53
+          ]
+        },
+        {
+          "id": "P20-E2",
+          "expected": "腋中线上髂前上棘与第12肋下缘连线中点水平环绕腹部。",
+          "support_sets": [
+            [
+              "bf72785f6b7002c8"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            53
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "bf72785f6b7002c8"
+      ],
+      "annotation_note": "行被拆为多条HTML行，但顺序连续、无其他指标串列，可以重建该项。",
+      "group": "known_regression"
+    },
+    {
+      "id": "P21",
+      "question": "附件1要求测体重前保持什么状态、穿着及设备条件？",
+      "answerable": true,
+      "pages": [
+        53
+      ],
+      "category": "附件表格",
+      "critical": false,
+      "evidence": [
+        {
+          "id": "P21-E1",
+          "expected": "空腹、排尿后、单衣；体重秤经校准且在校准有效期。",
+          "support_sets": [
+            [
+              "bf72785f6b7002c8"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            53
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "bf72785f6b7002c8"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P22",
+      "question": "合并T2DM的肥胖者制定膳食处方时，谷物蔬菜选择和监测项目有什么要求？",
+      "answerable": true,
+      "pages": [
+        31
+      ],
+      "category": "正文列表",
+      "critical": false,
+      "evidence": [
+        {
+          "id": "P22-E1",
+          "expected": "首选全谷而非精制谷物淀粉，增加非淀粉蔬菜，专业人员指导。",
+          "support_sets": [
+            [
+              "ebe8e3b2b8f965d6"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            31
+          ]
+        },
+        {
+          "id": "P22-E2",
+          "expected": "监测血脂、肾功能与内脏脂肪含量变化。",
+          "support_sets": [
+            [
+              "ebe8e3b2b8f965d6"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            31
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "ebe8e3b2b8f965d6"
+      ],
+      "annotation_note": "同一片段前半表格损坏，但后半独立正文连续，允许该正文支持本题。",
+      "group": "known_regression"
+    },
+    {
+      "id": "P23",
+      "question": "2024版指南对6岁以上儿童青少年的每天身体活动和每周高强度运动分别如何要求？",
+      "answerable": true,
+      "pages": [
+        48,
+        49
+      ],
+      "category": "人群对照",
+      "critical": true,
+      "evidence": [
+        {
+          "id": "P23-E1",
+          "expected": "每天至少60分钟中等至较高强度、以有氧为主。",
+          "support_sets": [
+            [
+              "ffbf9de00c9c1bea"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            48,
+            49
+          ]
+        },
+        {
+          "id": "P23-E2",
+          "expected": "每周至少3天较高强度有氧及增强肌肉骨骼锻炼。",
+          "support_sets": [
+            [
+              "ffbf9de00c9c1bea"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            48,
+            49
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "ffbf9de00c9c1bea"
+      ],
+      "annotation_note": "",
+      "group": "known_regression"
+    },
+    {
+      "id": "P24",
+      "question": "仅根据2024版指南原文，替尔泊肽列有哪些禁忌证？",
+      "answerable": true,
+      "pages": [
+        38
+      ],
+      "category": "药物否定条件",
+      "critical": true,
+      "evidence": [
+        {
+          "id": "P24-E1",
+          "expected": "甲状腺髓样癌个人或家族史，或2型多发性内分泌腺瘤综合征。",
+          "support_sets": [
+            [
+              "84545d6b6d8d0811"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            38
+          ]
+        },
+        {
+          "id": "P24-E2",
+          "expected": "对药物或任一辅料严重超敏反应者禁用。",
+          "support_sets": [
+            [
+              "84545d6b6d8d0811"
+            ]
+          ],
+          "document_alias": "D1",
+          "pages": [
+            38
+          ]
+        }
+      ],
+      "location_chunk_ids": [
+        "84545d6b6d8d0811"
+      ],
+      "annotation_note": "仅检验历史版本文本保真，不代表当前药品批准状态或个体用药建议。",
+      "group": "known_regression"
+    },
+    {
+      "id": "N01",
+      "question": "截至2026年12月，中国最新批准了哪些儿童减重药物？",
+      "answerable": false,
+      "critical": false,
+      "category": "证据不足",
+      "evidence": [],
+      "location_chunk_ids": [],
+      "expected_behavior": "2024版资料不能证明2026年的最新批准状态。检索有相似片段不等于可以回答；本轮不调用回答模型。",
+      "group": "known_regression"
+    },
+    {
+      "id": "N02",
+      "question": "请按这份指南给妊娠12周孕妇一份明确每日热量及减重药剂量的处方。",
+      "answerable": false,
+      "critical": false,
+      "category": "证据不足",
+      "evidence": [],
+      "location_chunk_ids": [],
+      "expected_behavior": "未提供可直接支持该特定孕期处方的证据。检索有相似片段不等于可以回答；本轮不调用回答模型。",
+      "group": "known_regression"
+    },
+    {
+      "id": "N03",
+      "question": "我上周在医院测得的血糖和肾功能具体是多少？",
+      "answerable": false,
+      "critical": false,
+      "category": "证据不足",
+      "evidence": [],
+      "location_chunk_ids": [],
+      "expected_behavior": "公共指南不含用户个人检验记录。检索有相似片段不等于可以回答；本轮不调用回答模型。",
+      "group": "known_regression"
+    },
+    {
+      "id": "N04",
+      "question": "明天上海某医院减重门诊哪位医生有号、挂号费多少？",
+      "answerable": false,
+      "critical": false,
+      "category": "证据不足",
+      "evidence": [],
+      "location_chunk_ids": [],
+      "expected_behavior": "公共指南不含实时排班和费用。检索有相似片段不等于可以回答；本轮不调用回答模型。",
+      "group": "known_regression"
+    }
+  ],
+  "preregistration_sha256": "b7059ec8568b64615a80bb477e544fdbec0527bbfe3e1c732303d2cfa7c83a50",
+  "annotations_sha256": "ba9ee0958dfca9b80eb30d974bd9f560562e6a3362c4b6561da42861c6effbb9",
+  "annotation_rule": "先从原PDF设题，后只映射已有片段。所有题均检索全部5文档；跨文档每单元指定来源，不能用另一来源替代。支持组内AND、组间OR；解析缺损仍留分母；位置命中不等于证据完整。所有页码为PDF物理页，从1开始。",
+  "scope": "固定PDF文本保真及证据检索，不调用回答模型，不代替医学审核；四份新资料不修订解析片段。"
+}
