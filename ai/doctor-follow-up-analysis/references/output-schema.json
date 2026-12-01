@@ -1,0 +1,103 @@
+{
+  "version": "1.0",
+  "taskType": "plateau-analysis",
+  "customerId": "string",
+  "timeWindow": {
+    "days": 14,
+    "startDate": "2026-06-01",
+    "endDate": "2026-06-14"
+  },
+  "summary": "一句话总结本轮结论。",
+  "riskLevel": "LOW",
+  "needsAttention": false,
+  "keyFindings": [
+    "近14天体重下降幅度有限。",
+    "最近7天未见明显下降趋势。"
+  ],
+  "recommendedActions": [
+    {
+      "actionType": "observe",
+      "title": "继续观察 7 天",
+      "description": "建议继续记录体重、饮食和运动情况，再复核趋势。",
+      "priority": "P2",
+      "requiresApproval": false
+    }
+  ],
+  "supportingEvidence": [
+    {
+      "sourceType": "weight_history",
+      "sourceRef": "get_weight_history",
+      "content": "最近14天体重波动小于0.5kg。",
+      "confidence": "HIGH"
+    }
+  ],
+  "evidenceSources": [
+    "get_patient_profile",
+    "get_weight_history",
+    "analyze_weight_trend",
+    "detect_weight_plateau"
+  ],
+  "usedTools": [
+    {
+      "toolName": "get_weight_history",
+      "purpose": "读取最近14天体重记录",
+      "status": "SUCCEEDED"
+    },
+    {
+      "toolName": "detect_weight_plateau",
+      "purpose": "判断是否进入平台期",
+      "status": "SUCCEEDED"
+    }
+  ],
+  "toolCalls": [
+    {
+      "toolName": "get_weight_history",
+      "input": {
+        "customerId": "string",
+        "days": 14
+      },
+      "riskLevel": "LOW",
+      "idempotency": "IDEMPOTENT",
+      "resultStatus": "SUCCEEDED"
+    }
+  ],
+  "decisionReason": "基于体重趋势和平平台期识别结果，当前更适合继续观察并补充行为数据。",
+  "notExecutedActions": [
+    {
+      "actionType": "create_follow_up_task",
+      "reason": "当前证据不足以支持立即创建正式随访任务。"
+    }
+  ],
+  "uncertainties": [
+    "缺少最近饮食执行情况。",
+    "缺少运动频率记录。"
+  ],
+  "nextDataNeeded": [
+    "最近7天饮食记录",
+    "最近7天运动记录"
+  ],
+  "followUpSuggestion": {
+    "urgency": "ROUTINE",
+    "recommendedWindow": "7d",
+    "focusQuestions": [
+      "最近一周饮食是否有明显变化？",
+      "最近一周运动频率和时长如何？"
+    ]
+  },
+  "approval": {
+    "required": false,
+    "approvalType": "NONE",
+    "approvalReason": ""
+  },
+  "medicalReview": {
+    "recommended": false,
+    "reason": "",
+    "evidence": []
+  },
+  "outputConstraints": {
+    "patientFacing": false,
+    "doctorFacing": true,
+    "containsDiagnosis": false,
+    "containsPrescriptionAdvice": false
+  }
+}

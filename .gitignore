@@ -68,11 +68,21 @@ order-service.log
 *.backup
 *.bak
 
-# docs
-docs/
+# 项目文档随源码提交；本机私有配置仍按上方规则忽略。
 
 # matt
 #.scratch/
 
 # 患者聊天路由测试使用的固定合成样本
 !/ai/ai-chat-service/src/test/resources/evaluation/patient-chat-v2.json
+
+# AI 固定题集、知识验收快照和受管入库记录是可复现交付的一部分。
+!/ai/evaluation-service/acceptance/**/*.json
+!/ai/evaluation-service/regression/suite-v1.json
+!/ai/knowledge-base-service/acceptance/**/*.json
+!/ai/knowledge-base-service/acceptance/**/corrections/*.txt
+!/ai/knowledge-base-service/operations/**/*.json
+!/ai/doctor-follow-up-analysis/references/output-schema.json
+!/ai/ai-chat-service/src/main/resources/elasticsearch/chat-history-settings.json
+!/ai/knowledge-base-service/src/main/resources/medical/medical-term-mapping.json
+!/test_document.txt
