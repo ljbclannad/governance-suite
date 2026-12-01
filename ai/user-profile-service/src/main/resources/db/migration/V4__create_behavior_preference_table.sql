@@ -1,3 +1,4 @@
+-- 结构演进参考文件：当前为全新系统，不执行本文件；请使用 ai/init-databases.sql。
 CREATE TABLE IF NOT EXISTS b_user_profile_behavior_preference (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
     customer_id VARCHAR(64) NOT NULL COMMENT '用户ID',

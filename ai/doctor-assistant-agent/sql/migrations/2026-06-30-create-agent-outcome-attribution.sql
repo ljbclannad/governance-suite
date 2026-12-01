@@ -1,3 +1,4 @@
+-- 结构演进参考文件：当前为全新系统，不执行本文件；请使用 ai/init-databases.sql。
 USE doctor_assistant;
 
 CREATE TABLE IF NOT EXISTS agent_outcome_attribution (

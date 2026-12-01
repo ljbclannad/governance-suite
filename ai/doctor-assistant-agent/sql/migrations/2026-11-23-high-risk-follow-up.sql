@@ -1,3 +1,4 @@
+-- 结构演进参考文件：当前为全新系统，不执行本文件；请使用 ai/init-databases.sql。
 -- 在 doctor_assistant 数据库执行。审批记录和站内投递共用本地事务。
 CREATE TABLE IF NOT EXISTS agent_follow_up_reminder (
     customer_id VARCHAR(64) NOT NULL,

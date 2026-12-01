@@ -1,3 +1,4 @@
+-- 结构演进参考文件：当前为全新系统，不执行本文件；请使用 ai/init-databases.sql。
 ALTER TABLE b_user_profile_field_conflict
     ADD COLUMN resolution_reason VARCHAR(255) NULL COMMENT '冲突关闭原因' AFTER resolution_status,
     ADD COLUMN resolution_note VARCHAR(500) NULL COMMENT '冲突处理备注' AFTER resolution_reason;

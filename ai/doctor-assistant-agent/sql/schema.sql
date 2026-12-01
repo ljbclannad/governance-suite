@@ -1,15 +1,9 @@
--- =============================================
--- 医生助手 ReAct Agent 数据库设计
--- =============================================
-
--- 创建数据库
+-- 全新环境初始化：仅建当前结构，不承接旧数据、旧版本或旧异步任务。
+-- 目标表必须不存在；不包含演示数据、ALTER、回填或删除操作。
+-- 推荐统一执行 ai/init-databases.sql；本文件是对应模块的结构维护源。
 CREATE DATABASE IF NOT EXISTS doctor_assistant DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-
 USE doctor_assistant;
 
--- =============================================
--- 1. Agent 会话表
--- =============================================
 CREATE TABLE agent_session (
     id VARCHAR(64) PRIMARY KEY COMMENT '会话ID',
     conversation_id VARCHAR(128) COMMENT '患者侧会话编号',
@@ -31,11 +25,8 @@ CREATE TABLE agent_session (
     INDEX idx_doctor (doctor_id),
     INDEX idx_status (status),
     INDEX idx_created (created_at)
-) COMMENT='Agent会话表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Agent会话表';
 
--- =============================================
--- 2. 待确认任务表
--- =============================================
 CREATE TABLE agent_pending_task (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '任务ID',
     agent_session_id VARCHAR(64) NOT NULL COMMENT 'Agent会话ID',
@@ -54,10 +45,9 @@ CREATE TABLE agent_pending_task (
     INDEX idx_doctor_status (doctor_id, status),
     INDEX idx_expire (expire_at),
     INDEX idx_created (created_at)
-) COMMENT='Agent待确认任务表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Agent待确认任务表';
 
--- 在 doctor_assistant 数据库执行。审批记录和站内投递共用本地事务。
-CREATE TABLE IF NOT EXISTS agent_follow_up_reminder (
+CREATE TABLE agent_follow_up_reminder (
     customer_id VARCHAR(64) NOT NULL,
     request_id VARCHAR(128) NOT NULL,
     conversation_id VARCHAR(128) NOT NULL,
@@ -66,12 +56,8 @@ CREATE TABLE IF NOT EXISTS agent_follow_up_reminder (
     delivered_at DATETIME(6),
     PRIMARY KEY (customer_id, request_id),
     INDEX idx_follow_up_inbox (customer_id, delivered_at, pending_task_id)
-) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+) ENGINE=InnoDB CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 
-
--- =============================================
--- 3. Agent 执行日志表
--- =============================================
 CREATE TABLE agent_execution_log (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '日志ID',
     session_id VARCHAR(64) NOT NULL COMMENT '会话ID',
@@ -82,7 +68,7 @@ CREATE TABLE agent_execution_log (
     total_steps INT COMMENT '总步数',
     tokens_used INT COMMENT '消耗Token数',
     latency_ms BIGINT COMMENT '总耗时(ms)',
-    result_status VARCHAR(16) COMMENT '结果状态',
+    result_status VARCHAR(64) COMMENT '结果状态，包含工具重放、访问拒绝与上下文更新等状态码',
     final_answer TEXT COMMENT '最终答案',
     tool_name VARCHAR(64) COMMENT '工具名称',
     tool_input_json JSON COMMENT '工具输入参数',
@@ -100,11 +86,8 @@ CREATE TABLE agent_execution_log (
     INDEX idx_result_status (result_status),
     INDEX idx_approval_status (approval_status),
     INDEX idx_created (created_at)
-) COMMENT='Agent执行日志表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Agent执行日志表';
 
--- =============================================
--- 3.1 Agent 运行策略快照表
--- =============================================
 CREATE TABLE agent_run_strategy_snapshot (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键',
     run_id VARCHAR(64) NOT NULL COMMENT '平台runId/会话ID',
@@ -130,11 +113,8 @@ CREATE TABLE agent_run_strategy_snapshot (
     UNIQUE KEY uk_run_id (run_id),
     INDEX idx_scene_task_created (scene, task_type, created_at),
     INDEX idx_created_at (created_at)
-) COMMENT='Agent运行策略快照表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Agent运行策略快照表';
 
--- =============================================
--- 3.2 Agent 运行结果表
--- =============================================
 CREATE TABLE agent_run_outcome (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键',
     run_id VARCHAR(64) NOT NULL COMMENT '平台runId/会话ID',
@@ -161,11 +141,8 @@ CREATE TABLE agent_run_outcome (
     UNIQUE KEY uk_run_id (run_id),
     INDEX idx_scene_task_created (scene, task_type, created_at),
     INDEX idx_outcome_label_created (outcome_label, created_at)
-) COMMENT='Agent运行结果表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Agent运行结果表';
 
--- =============================================
--- 3.3 Agent 结果归因表
--- =============================================
 CREATE TABLE agent_outcome_attribution (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键',
     run_id VARCHAR(64) NOT NULL COMMENT '平台runId/会话ID',
@@ -181,11 +158,8 @@ CREATE TABLE agent_outcome_attribution (
     UNIQUE KEY uk_attribution_run_id (run_id),
     INDEX idx_attribution_scene_task_created (scene, task_type, created_at),
     INDEX idx_primary_cause_created (primary_cause, created_at)
-) COMMENT='Agent结果归因表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Agent结果归因表';
 
--- =============================================
--- 4. 患者档案表（示例数据）
--- =============================================
 CREATE TABLE patient_profile (
     customer_id VARCHAR(64) PRIMARY KEY COMMENT '患者ID',
     name VARCHAR(64) NOT NULL COMMENT '姓名',
@@ -200,11 +174,8 @@ CREATE TABLE patient_profile (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     INDEX idx_name (name)
-) COMMENT='患者档案表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='患者档案表';
 
--- =============================================
--- 5. 体重记录表
--- =============================================
 CREATE TABLE weight_record (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '记录ID',
     customer_id VARCHAR(64) NOT NULL COMMENT '患者ID',
@@ -213,11 +184,8 @@ CREATE TABLE weight_record (
     record_date DATE NOT NULL COMMENT '记录日期',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     INDEX idx_customer_date (customer_id, record_date)
-) COMMENT='体重记录表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='体重记录表';
 
--- =============================================
--- 6. 聊天记录表
--- =============================================
 CREATE TABLE chat_message (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '消息ID',
     customer_id VARCHAR(64) NOT NULL COMMENT '患者ID',
@@ -226,52 +194,50 @@ CREATE TABLE chat_message (
     sentiment VARCHAR(16) COMMENT '情感倾向：POSITIVE/NEUTRAL/NEGATIVE',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     INDEX idx_customer_created (customer_id, created_at)
-) COMMENT='聊天记录表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='聊天记录表';
 
--- =============================================
--- 7. 处方记录表
--- =============================================
 CREATE TABLE prescription_record (
-    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '处方ID',
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '记录ID',
     customer_id VARCHAR(64) NOT NULL COMMENT '患者ID',
     doctor_id VARCHAR(64) NOT NULL COMMENT '医生ID',
-    prescription_type VARCHAR(32) COMMENT '处方类型',
-    items_json JSON NOT NULL COMMENT '处方项目列表',
-    status VARCHAR(16) NOT NULL COMMENT '状态：DRAFT/ACTIVE/COMPLETED',
+    medication VARCHAR(255) COMMENT '药品名称，与当前 PrescriptionRecord 对齐',
+    dosage VARCHAR(255) COMMENT '剂量描述',
+    duration VARCHAR(255) COMMENT '疗程描述',
+    notes TEXT COMMENT '备注',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     INDEX idx_customer (customer_id),
     INDEX idx_doctor (doctor_id),
     INDEX idx_created (created_at)
-) COMMENT='处方记录表';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='处方记录表';
 
--- =============================================
--- 插入测试数据
--- =============================================
+CREATE TABLE follow_up_task (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
+    task_id VARCHAR(64) NOT NULL UNIQUE COMMENT '任务编号',
+    customer_id VARCHAR(64) NOT NULL COMMENT '患者ID',
+    task_description TEXT NOT NULL COMMENT '任务描述',
+    due_date DATE NOT NULL COMMENT '截止日期',
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT '状态: PENDING-待处理, COMPLETED-已完成, CANCELLED-已取消',
+    created_by VARCHAR(50) NOT NULL COMMENT '创建者: AGENT-AI助手, DOCTOR-医生',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    completed_at TIMESTAMP NULL COMMENT '完成时间',
+    notes TEXT COMMENT '备注',
+    INDEX idx_customer_id (customer_id),
+    INDEX idx_status (status),
+    INDEX idx_due_date (due_date),
+    INDEX idx_created_at (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='随访任务表';
 
--- 患者档案
-INSERT INTO patient_profile (customer_id, name, age, gender, height, current_weight, target_weight, bmi, chronic_diseases, allergies) VALUES
-('C001', '张三', 35, '女', 165.0, 62.0, 55.0, 22.8, '["高血压"]', '[]'),
-('C002', '李四', 42, '男', 175.0, 85.0, 75.0, 27.8, '["糖尿病", "高血脂"]', '["青霉素"]'),
-('C003', '王五', 28, '女', 160.0, 58.0, 52.0, 22.7, '[]', '[]');
-
--- 体重记录（最近30天）
-INSERT INTO weight_record (customer_id, weight, bmi, record_date) VALUES
-('C001', 65.0, 23.9, DATE_SUB(CURDATE(), INTERVAL 30 DAY)),
-('C001', 64.5, 23.7, DATE_SUB(CURDATE(), INTERVAL 25 DAY)),
-('C001', 63.8, 23.4, DATE_SUB(CURDATE(), INTERVAL 20 DAY)),
-('C001', 63.0, 23.1, DATE_SUB(CURDATE(), INTERVAL 15 DAY)),
-('C001', 62.5, 22.9, DATE_SUB(CURDATE(), INTERVAL 10 DAY)),
-('C001', 62.2, 22.8, DATE_SUB(CURDATE(), INTERVAL 5 DAY)),
-('C001', 63.0, 23.1, DATE_SUB(CURDATE(), INTERVAL 2 DAY)),
-('C001', 62.0, 22.8, CURDATE());
-
--- 聊天记录
-INSERT INTO chat_message (customer_id, role, content, sentiment) VALUES
-('C001', 'USER', '最近感觉有点焦虑，是不是方法不对？', 'NEGATIVE'),
-('C001', 'ASSISTANT', '焦虑是正常的，我们一起来看看进展如何。', 'POSITIVE'),
-('C001', 'USER', '体重好像又反弹了', 'NEGATIVE'),
-('C001', 'ASSISTANT', '短期波动是正常的，重要的是整体趋势。', 'NEUTRAL');
-
--- 处方记录
-INSERT INTO prescription_record (customer_id, doctor_id, prescription_type, items_json, status) VALUES
-('C001', 'D001', '药物处方', '[{"name": "降压药", "dosage": "5mg", "frequency": "每日一次"}]', 'ACTIVE');
+CREATE TABLE health_knowledge (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',
+    topic VARCHAR(100) NOT NULL COMMENT '主题/关键词',
+    category VARCHAR(50) NOT NULL COMMENT '分类: NUTRITION-营养, EXERCISE-运动, DISEASE-疾病, MEDICATION-用药, LIFESTYLE-生活方式',
+    title VARCHAR(200) NOT NULL COMMENT '标题',
+    content TEXT NOT NULL COMMENT '内容',
+    tags JSON COMMENT '标签（JSON数组）',
+    source VARCHAR(200) COMMENT '来源',
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    INDEX idx_topic (topic),
+    INDEX idx_category (category),
+    FULLTEXT INDEX ft_title_content (title, content)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='健康知识库表';

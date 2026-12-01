@@ -1,3 +1,4 @@
+-- 结构演进参考文件：当前为全新系统，不执行本文件；请使用 ai/init-databases.sql。
 CREATE TABLE IF NOT EXISTS b_ai_group_memory_lifecycle_event (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
     entity_type VARCHAR(32) NOT NULL COMMENT '实体类型: CANDIDATE/CONFIRMED/JOB/COMPACTION',

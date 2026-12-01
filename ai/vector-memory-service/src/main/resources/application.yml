@@ -36,7 +36,7 @@ spring:
     virtual-host: /
     listener:
       simple:
-        acknowledge-mode: manual
+        acknowledge-mode: auto # 监听器不使用 Channel 手工确认，由容器按返回/抛错结果处理
         prefetch: 1
         retry:
           enabled: true

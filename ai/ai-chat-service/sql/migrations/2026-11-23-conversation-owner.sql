@@ -1,3 +1,4 @@
+-- 结构演进参考文件：当前为全新系统，不执行本文件；请使用 ai/init-databases.sql。
 USE governance;
 ALTER TABLE t_ai_chat_history MODIFY conversation_id VARCHAR(128) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '会话ID';
 

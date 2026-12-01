@@ -1,3 +1,4 @@
+-- 结构演进参考文件：当前为全新系统，不执行本文件；请使用 ai/init-databases.sql。
 ALTER TABLE b_ai_group_memory_candidate
     ADD COLUMN lifecycle_status VARCHAR(32) NOT NULL DEFAULT 'CANDIDATE' COMMENT '生命周期状态' AFTER status,
     ADD COLUMN worthiness_score DECIMAL(5,3) NULL COMMENT '长期写入价值分' AFTER confidence_score,

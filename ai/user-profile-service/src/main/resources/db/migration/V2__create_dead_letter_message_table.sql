@@ -1,3 +1,4 @@
+-- 结构演进参考文件：当前为全新系统，不执行本文件；请使用 ai/init-databases.sql。
 -- 死信消息表
 CREATE TABLE IF NOT EXISTS t_dead_letter_message (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',

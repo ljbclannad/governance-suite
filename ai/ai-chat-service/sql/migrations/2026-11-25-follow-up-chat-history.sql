@@ -1,3 +1,4 @@
+-- 结构演进参考文件：当前为全新系统，不执行本文件；请使用 ai/init-databases.sql。
 -- 在 governance 数据库的 t_ai_chat_history 上执行一次；先迁移，再部署聊天服务。
 -- 普通对话的 follow_up_key 为 NULL，不受此唯一索引约束。
 USE governance;

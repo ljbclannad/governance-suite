@@ -1,3 +1,4 @@
+-- 非初始化入口：含演示或结构演进资料，不随新环境建表执行；使用 ai/init-databases.sql。
 -- 健康知识库表
 CREATE TABLE IF NOT EXISTS health_knowledge (
     id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID',

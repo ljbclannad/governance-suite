@@ -276,3 +276,46 @@ HTTP 调用需要 `AI_CONTEXT_SERVICE_TOKEN`；接口、超时、失败语义和
 - `ARCHIVED`
 
 分类、状态与数据库迁移边界见[生命周期说明](docs/向量记忆分类与生命周期.md)。
+
+## 全新环境 SQL
+
+[init_vector_memory.sql](src/main/resources/db/init_vector_memory.sql) 统一定义当前记忆、候选、冲突、审核和生命周期事件结构，含生命周期及摘要关联字段；共享死信表由 [init-ai-common.sql](../sql/init-ai-common.sql) 定义。两者均已纳入 AI 总入口，不再按 V3～V8 逐个执行。操作和验证见[数据库指南](../数据库初始化说明.md)。
+
+
+## 真实 MySQL 持久化验收
+
+整个 AI 系统按全新环境初始化，不承接旧业务数据、旧索引或旧异步任务；建库步骤见[数据库初始化说明](../数据库初始化说明.md)。
+
+`MemoryPersistenceMySqlAcceptanceTest` 使用真实 MySQL、生产 MyBatis XML 和 Spring 事务代理，覆盖：
+
+- 公开治理服务的归档、恢复、逻辑删除、可见性与生命周期审计。
+- 摘要与原始证据关联、同范围合并后的来源/证据计数和双向审计、跨用户合并拒绝。
+- 生命周期审计写入失败时，归档状态及时间整体回滚。
+- 候选、冲突和审核审计 Mapper 的实际字段映射，以及治理查询返回关联的正式记忆。这一项以 Mapper 准备记录，验证持久化及查询组合，不代表完整候选转正编排验收。
+
+仅 Redis 与向量存储边界使用替身；不启动完整应用、Nacos、MQ 或模型。使用独立合成身份，不清空表；这些测试不证明 Redis/Milvus 与 MySQL 的跨存储原子性，不替代 PoC、真实依赖联调或效果评测。
+
+默认普通测试跳过此类。统一入口准备全新临时 MySQL 并注入 `AI_TEST_MYSQL_ENABLED=true`、`AI_TEST_MYSQL_URL`、`AI_TEST_MYSQL_USERNAME`、`AI_TEST_MYSQL_PASSWORD`。URL 仅允许 `jdbc:mysql://127.0.0.1:<端口>/governance`，不允许远端主机。准备好临时环境后，可从 `governance-suite` 根目录定向执行：
+
+推荐先运行 `python3 ai/scripts/run_java_acceptance.py --module vector-memory-service`，自动完成上述环境准备和结果检查。手动 Maven 命令为：
+
+```bash
+TZ=UTC mvn -f ai/vector-memory-service/pom.xml -Duser.timezone=UTC \
+  -Dtest=MemoryPersistenceMySqlAcceptanceTest test
+```
+
+
+## 完整应用启动冒烟
+
+`VectorMemoryApplicationSmokeTest` 直接使用生产主 Application 全量扫描，通过随机端口启动真实 HTTP 服务，检查 `/actuator/health` 的整体及数据库状态为 `UP`；真实 MySQL Mapper、事务代理与内部服务全部保留。退出时检查上下文关闭、Hikari 连接池关闭、HTTP 端口可重新绑定，并在最多 5 秒内确认本轮新建的 OpenTelemetry 批处理线程退出。
+
+自定义 Rabbit 监听器工厂通过 Spring Boot `SimpleRabbitListenerContainerFactoryConfigurer` 绑定 `spring.rabbitmq.listener.simple.*`，保留项目 JSON 消息转换器。`auto-startup=false` 必须实际阻止监听器启动，避免配置与运行行为不一致。原 YAML 的 `acknowledge-mode: manual` 曾被自定义工厂忽略；现同步改为 `auto`，与现有监听器未使用 Channel 手工确认的实现一致，保持原实际消费确认方式。启动冒烟断言真实容器采用 AUTO；不把启动验证等同于消息消费与失败重试验收。记忆生命周期和检索配置验证非默认值绑定；保留 `MilvusVectorStoreConfig` 与两个真实 VectorStore 工厂，仅替换底层 Milvus 客户端、EmbeddingModel 和 ChatModel。定时维护首次执行延后，启动测试不执行维护任务。
+
+测试从早期启动参数加载仅控制台的日志配置，不连接业务 Logstash。测试不启用全局懒加载或循环依赖；关闭 Nacos，Redis/MQ 健康检查不纳入本轮结果，底层连接使用替身且不建立真实外部连接。数据库沿用上一节临时库环境开关，默认普通测试跳过；PoC、跨服务闭环和进程重启恢复不在本轮范围。
+
+从 `governance-suite` 根目录运行 `python3 ai/scripts/run_java_acceptance.py --suite application-smoke --module vector-memory-service`，自动准备隔离环境并检查报告。已准备临时环境时，也可定向运行：
+
+```bash
+TZ=UTC mvn -f ai/vector-memory-service/pom.xml -Duser.timezone=UTC \
+  -Dtest=VectorMemoryApplicationSmokeTest test
+```

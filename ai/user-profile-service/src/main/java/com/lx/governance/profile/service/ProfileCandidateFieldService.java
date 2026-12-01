@@ -7,6 +7,10 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import lombok.extern.slf4j.Slf4j;
 
 import com.lx.governance.profile.entity.UserProfileCandidateFieldEntity;
 import com.lx.governance.profile.entity.UserProfileFieldConflictEntity;
@@ -19,6 +23,7 @@ import com.lx.governance.profile.mapper.UserProfileFieldConflictMapper;
 import com.lx.governance.profile.mapper.UserProfileFieldReviewAuditMapper;
 
 @Service
+@Slf4j
 public class ProfileCandidateFieldService {
 
     private final UserProfileCandidateFieldMapper candidateFieldMapper;
@@ -65,6 +70,7 @@ public class ProfileCandidateFieldService {
         this.conflictDetector = conflictDetector;
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public void processCandidateField(String customerId,
                                       String fieldPath,
                                       String rawValue,
@@ -113,10 +119,12 @@ public class ProfileCandidateFieldService {
         }
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public void confirmCandidateField(Long candidateFieldId, String reviewer) {
         confirmCandidateField(candidateFieldId, reviewer, "manual_confirm", null);
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public void confirmCandidateField(Long candidateFieldId, String reviewer, String resolutionReason, String remarks) {
         UserProfileCandidateFieldEntity candidate = candidateFieldMapper.selectById(candidateFieldId);
         if (candidate == null) {
@@ -126,14 +134,16 @@ public class ProfileCandidateFieldService {
         resolveConflicts(candidateFieldId, "RESOLVED", resolutionReason, remarks);
         writeBackToFormalProfile(candidate);
         candidateFieldMapper.updateStatus(candidateFieldId, "CONFIRMED", reviewer, LocalDateTime.now());
-        redisProfileService.refreshProfile(candidate.getCustomerId());
         recordAudit(candidate, "CONFIRM", "CONFIRMED", reviewer, resolutionReason, remarks, candidate.getNormalizedValue());
+        refreshProfileAfterCommit(candidate.getCustomerId());
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public void rejectCandidateField(Long candidateFieldId, String reviewer) {
         rejectCandidateField(candidateFieldId, reviewer, "manual_reject", null);
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public void rejectCandidateField(Long candidateFieldId, String reviewer, String resolutionReason, String remarks) {
         UserProfileCandidateFieldEntity candidate = candidateFieldMapper.selectById(candidateFieldId);
         if (candidate == null) {
@@ -147,6 +157,24 @@ public class ProfileCandidateFieldService {
 
     public String getCurrentFormalValue(String customerId, String fieldPath) {
         return readFormalValue(customerId, fieldPath);
+    }
+
+    private void refreshProfileAfterCommit(String customerId) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            redisProfileService.refreshProfile(customerId);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    redisProfileService.refreshProfile(customerId);
+                } catch (RuntimeException exception) {
+                    // 数据库已提交，不能把缓存故障误报为审核失败。
+                    log.warn("画像审核已提交，缓存刷新失败: customerId={}", customerId, exception);
+                }
+            }
+        });
     }
 
     private void resolveConflicts(Long candidateFieldId, String resolutionStatus, String resolutionReason, String resolutionNote) {
@@ -197,7 +225,7 @@ public class ProfileCandidateFieldService {
         }
 
         return switch (fieldPath) {
-            case "basic.age" -> Integer.valueOf(rawValue);
+            case "basic.age", "behavior.checkInStreak" -> Integer.valueOf(rawValue);
             case "health.bmi", "health.bloodSugar" -> Double.valueOf(rawValue);
             case "health.healthGoals" -> rawValue;
             default -> rawValue;

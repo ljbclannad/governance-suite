@@ -1,3 +1,4 @@
+-- 结构演进参考文件：当前为全新系统，不执行本文件；请使用 ai/init-databases.sql。
 USE doctor_assistant;
 ALTER TABLE agent_session ADD COLUMN conversation_id VARCHAR(128) NULL COMMENT '患者侧会话编号',
     ADD INDEX idx_review_conversation (customer_id, conversation_id);
