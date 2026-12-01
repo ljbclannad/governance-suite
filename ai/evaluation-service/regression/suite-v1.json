@@ -1,0 +1,80 @@
+{
+  "id": "ai-business-regression",
+  "version": "v1",
+  "description": "固定离线业务回归；外部依赖使用测试替身，不代表真实模型或医疗质量验证。",
+  "datasets": [
+    {
+      "path": "ai-chat-service/src/test/resources/evaluation/patient-chat-v2.json",
+      "description": "14 条固定合成路由样本，只断言路由、任务类型和原因；回答信号尚未评分。"
+    }
+  ],
+  "groups": [
+    {
+      "id": "chat-routing",
+      "description": "普通对话、知识问答与高风险路由，以及待审批短路策略",
+      "module": "ai-chat-service",
+      "tests": [
+        "PatientChatRoutingEvaluationTest",
+        "TaskTriggerRouterTest",
+        "AgentConversationRouteRuntimeTest"
+      ]
+    },
+    {
+      "id": "chat-reliability",
+      "description": "同步请求幂等、会话并发保护、过载、结果回写及流式画像依赖失败降级",
+      "module": "ai-chat-service",
+      "tests": [
+        "ChatRequestIdempotencyServiceTest",
+        "AiChatServiceConcurrencyTest",
+        "AiChatStreamServiceTest"
+      ]
+    },
+    {
+      "id": "agent-safety-degradation",
+      "description": "风险安全检查、模型故障、格式修复失败、步数耗尽和恢复异常的结构化降级",
+      "module": "doctor-assistant-agent",
+      "tests": [
+        "ReActAgentEngineSafetyTest",
+        "ReActAgentEngineDegradationTest"
+      ]
+    },
+    {
+      "id": "agent-approval",
+      "description": "审批状态同步、批准状态加载、未审批阻止恢复，以及批准后的流式上下文恢复",
+      "module": "doctor-assistant-agent",
+      "tests": [
+        "PendingTaskServiceTest",
+        "DoctorRunResumeServiceTest",
+        "DoctorAgentApprovalResumeExecutorTest",
+        "ReActAgentEngineStreamTest"
+      ]
+    }
+  ],
+  "knownGaps": [
+    {
+      "id": "approval-rejected-resume",
+      "description": "已拒绝任务恢复时应跳过动作继续；当前实现拒绝恢复，尚无通过的目标行为回归。",
+      "acceptance": "REJECTED 后恢复不执行原工具，流程可继续且不转 FAILED。"
+    },
+    {
+      "id": "approval-concurrent-resume",
+      "description": "同一已批准任务并发恢复缺少原子占用；普通工具串行幂等测试不能替代此场景。",
+      "acceptance": "两个并发 resume 对同一审批任务仅产生一次工具副作用。"
+    },
+    {
+      "id": "stream-entry-parity",
+      "description": "流式入口的请求幂等、会话锁、熔断与待审批状态回写尚未与同步统一。",
+      "acceptance": "同步与流式对重复请求、故障和待审批状态遵守同一业务约束。"
+    },
+    {
+      "id": "real-send-receipt",
+      "description": "提醒/报告发送工具仍有模拟成功，尚无真实测试接收端回执验证。",
+      "acceptance": "未发送不返回已发送；测试接收端仅收到一次实际发送。"
+    },
+    {
+      "id": "real-model-e2e",
+      "description": "离线测试使用替身，未验证真实模型回答质量及 HTTP、数据库、审批、执行全链路。",
+      "acceptance": "在隔离服务环境录制固定样本、真实执行回执，并人工复核关键回答。"
+    }
+  ]
+}

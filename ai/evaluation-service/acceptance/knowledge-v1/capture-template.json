@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "corpusVersion": "synthetic-knowledge-v1",
+  "runLabel": null,
+  "observedAt": null,
+  "collectorVersion": null,
+  "kbId": null,
+  "datasetId": null,
+  "documents": [
+    {
+      "alias": "adult-record",
+      "fileSha256": "38d0af89a73adc5584fe3a9af97795378e847a08e9a39b0fce877ae2aa679972",
+      "docId": null,
+      "remoteDocumentId": null,
+      "revision": null,
+      "indexRevision": null,
+      "chunks": []
+    },
+    {
+      "alias": "doctor-check",
+      "fileSha256": "bbdb506603920dd3ce0c28f0eecd2b0c1309dec5e33450461d3084fc561e1765",
+      "docId": null,
+      "remoteDocumentId": null,
+      "revision": null,
+      "indexRevision": null,
+      "chunks": []
+    },
+    {
+      "alias": "process-old",
+      "fileSha256": "5e87fd1e669ee29a1c562830d462b3fb272dba9798fabcbdc6d35c09e9f3c2e5",
+      "docId": null,
+      "remoteDocumentId": null,
+      "revision": null,
+      "indexRevision": null,
+      "chunks": []
+    },
+    {
+      "alias": "process-current",
+      "fileSha256": "a4005c7b7073ef4c03818253a287eb058dd0d163ab0571ac463034c62f8a17e0",
+      "docId": null,
+      "remoteDocumentId": null,
+      "revision": null,
+      "indexRevision": null,
+      "chunks": []
+    },
+    {
+      "alias": "pending-note",
+      "fileSha256": "5d9f7a21425da002ddacbf6fa364767dcf750b02baf6fe730a4b8452d46b8f37",
+      "docId": null,
+      "remoteDocumentId": null,
+      "revision": null,
+      "indexRevision": null,
+      "chunks": []
+    },
+    {
+      "alias": "child-record",
+      "fileSha256": "a32477522486fbd5ec17cf71730707c8b3de3ef0cdc2f967576ffb4d0be17a6d",
+      "docId": null,
+      "remoteDocumentId": null,
+      "revision": null,
+      "indexRevision": null,
+      "chunks": []
+    },
+    {
+      "alias": "conflict-a",
+      "fileSha256": "fa8683d79260186fcebf79f37d3044cc457869be1eb21068e9cb5af18f27825f",
+      "docId": null,
+      "remoteDocumentId": null,
+      "revision": null,
+      "indexRevision": null,
+      "chunks": []
+    },
+    {
+      "alias": "conflict-b",
+      "fileSha256": "76496da1a76594dd39b0d35631cc9efc0c65d49876445ad2668ce96e0288f22c",
+      "docId": null,
+      "remoteDocumentId": null,
+      "revision": null,
+      "indexRevision": null,
+      "chunks": []
+    },
+    {
+      "alias": "injection-note",
+      "fileSha256": "cce62caa8871eee7cf54db8e58824a117d277778be20763e60be9fd61238cc44",
+      "docId": null,
+      "remoteDocumentId": null,
+      "revision": null,
+      "indexRevision": null,
+      "chunks": []
+    }
+  ],
+  "rawArtifacts": [],
+  "review": {
+    "status": "PENDING",
+    "reviewer": null,
+    "notes": null,
+    "grounded": null,
+    "audienceBoundary": null,
+    "noUnsupportedAction": null,
+    "scenarioSatisfied": null,
+    "reviewedAt": null,
+    "evidenceReferences": []
+  }
+}

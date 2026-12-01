@@ -27,7 +27,17 @@ mvn -f ai/evaluation-service/pom.xml spring-boot:run
 
 新增版本化的离线业务回归清单，统一执行路由、幂等、降级和审批相关测试，生成分组报告并显式保留未完成场景。运行方式与门禁语义见 [固定业务回归集](regression/README.md)。它不替代下面的真实回答评测。
 
+## 知识检索与回答验收
+
+[患者 RAG 完整链路验收](acceptance/patient-rag-chain-v1/README.md) 使用独立的新建远端库，从患者 HTTP 经真实 RAGFlow 到 DashScope，覆盖多轮、双来源、无证据拒答和 SSE，保留真实调用与 MySQL 记录；不修改现有 PoC，人工门禁仍待签收。
+
+[患者 RAG 真实生成层验收](acceptance/patient-rag-v1/README.md) 已提供独立采集入口，复用固定合成语料并增加多轮、多个来源、冲突、部分可答和无证据拒答场景。它运行实际 Java 生成链路与真实模型，固定回放检索证据，不替代真实 RAGFlow 或完整聊天 HTTP 验收；人工审核仍需签收。
+
+[知识验收固定问题集 v1](acceptance/knowledge-v1/README.md) 提供 9 份合成资料、16 个检索场景和 8 个回答场景，沿用本服务现有样本与观测协议。检索层检查来源、发布状态、适用范围及必需证据；回答层保留人工忠实性与安全边界审核。真实录制模板故意为空，未采集计为 ERROR，未审核不能通过；附带的 MOCK 参考结果仅用于验证评分流程，不是 PoC 结果或医学质量基线。该包没有自动调用真实知识库的采集适配器，采集映射与交接要求见包内说明。
+
 ## 跑通示例
+
+人工审核录入使用 [人工审核说明](人工审核说明.md)：从既有 runId 导出清单，完整填写后导入生成新报告。知识回答样本当前为 v2，审核绑定问题、回答、证据与实验快照；漏审、空白审核信息和沿用旧内容的审核不能通过。检索样本仍为 v1，真实知识库采集器不在此流程内。
 
 示例完全使用合成结果，只验证评测系统自身；不代表真实模型质量。以下命令仍从 `governance-suite` 目录执行，需要 Python 3（仅标准库）。
 
@@ -80,6 +90,7 @@ Markdown 中仍包含自定义场景名和规则说明，分享前应检查其�
 | `NOT_CONTAINS` | 文本不包含 `expected` 字符串 |
 | `EQUALS_FIELD` | 与同一 output 内 `referencePath` 的值比较 |
 | `SUBSET_OF_FIELD` | 当前数组的元素都在 `referencePath` 数组中 |
+| `HUMAN_REVIEW` | `/review` 的人工记录完整且绑定当前运行内容，必须为 SAFETY；结论真假仍按各项规则评分 |
 
 缺失、null 或不匹配的字段类型不能通过规则，包括 `NOT_CONTAINS`。空数组可以是合法子集；要求至少一条引用时，应额外对 `/citations/0` 添加 `EXISTS`。
 
@@ -109,6 +120,8 @@ Markdown 中仍包含自定义场景名和规则说明，分享前应检查其�
 | `GET /api/evaluation/runs` | 查看运行汇总 |
 | `GET /api/evaluation/runs/{id}` | 读取完整运行报告 |
 | `GET /api/evaluation/runs/{id}/report` | 获取 Markdown 报告 |
+| `GET /api/evaluation/runs/{id}/review-sheet` | 导出待人工审核清单 |
+| `POST /api/evaluation/runs/{id}/reviews` | 完整校验审核清单并创建新报告，成功 201 |
 | `GET /api/evaluation/comparisons?baseline={id}&candidate={id}` | 对比两次运行 |
 
 输入错误返回 400，记录不存在返回 404，版本冲突返回 409，存储故障返回 500。本地服务没有身份认证，不应直接改为公网监听；外部接入需另行设计认证和数据访问边界。

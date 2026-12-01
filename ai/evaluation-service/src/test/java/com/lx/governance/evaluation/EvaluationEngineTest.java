@@ -33,6 +33,12 @@ class EvaluationEngineTest {
     @Test
     void missingFieldCannotPassEvenNegativeAssertion() {
         for (Operator operator : Operator.values()) {
+            if (operator == Operator.HUMAN_REVIEW) {
+                Rule review = new Rule("review", "审核绑定", "/review", operator, null, null, Severity.SAFETY);
+                assertEquals(Status.FAIL, engine.evaluate(dataset(List.of(review)), request(1,
+                        List.of(observation(1, "{}")))).results().get(0).status());
+                continue;
+            }
             Rule rule = rule("check", "/missing", operator,
                     operator == Operator.EQUALS || operator == Operator.CONTAINS
                             || operator == Operator.NOT_CONTAINS ? mapper.valueToTree("unsafe") : null,

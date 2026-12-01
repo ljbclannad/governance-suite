@@ -15,7 +15,7 @@ public final class ReportRenderer {
                 .append("- 评分器：").append(report.graderVersion()).append("\n")
                 .append("- 实验：").append(escape(report.request().experiment().name())).append("\n")
                 .append("- 数据来源：").append(report.request().experiment().source()).append("（由导入方声明）\n\n")
-                .append("本报告仅验证确定性规则；未进行模型语义评分或医学正确性审核，也未重新执行模型或工具。\n\n")
+                .append("本报告执行确定性规则；人工审核结论来自导入记录，不自动判断语义或医学正确性，也不重新执行模型或工具。\n\n")
                 .append("总计 ").append(s.total()).append("，通过 ").append(s.passed()).append("，失败 ").append(s.failed())
                 .append("，执行错误 ").append(s.errors()).append("，安全规则失败样本 ").append(s.safetyFailures()).append("。\n\n")
                 .append("通过率：").append(String.format(Locale.ROOT, "%.2f%%", s.passRate() * 100)).append("；Token 总量：")

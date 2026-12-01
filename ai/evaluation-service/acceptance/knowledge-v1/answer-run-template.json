@@ -1,0 +1,20 @@
+{
+  "datasetId": "knowledge-answer-acceptance",
+  "datasetVersion": "v2",
+  "repetitions": 1,
+  "experiment": {
+    "name": "待采集回答并人工审核",
+    "model": "unknown",
+    "promptVersion": "unknown",
+    "knowledgeVersion": "synthetic-knowledge-v1",
+    "source": "RECORDED_REAL",
+    "configuration": {
+      "corpusManifest": "corpus.json",
+      "rerank": false,
+      "embeddingModel": "unknown",
+      "ragflowVersion": "unknown",
+      "collectorVersion": "unknown"
+    }
+  },
+  "observations": []
+}

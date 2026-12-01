@@ -119,7 +119,8 @@ class EvaluationBatchTest {
 
     @Test
     void batchHttpApiReturnsExpectedStatusesAndReport() throws Exception {
-        var mvc = MockMvcBuilders.standaloneSetup(new EvaluationController(store, engine, batches)).build();
+        var mvc = MockMvcBuilders.standaloneSetup(new EvaluationController(store, engine, batches,
+                new HumanReviewService(store, engine, mapper))).build();
         var request = new CreateBatch(dataset.id(), dataset.version(), 1,
                 new Experiment("入口", "unknown", "unknown", "unknown", Source.RECORDED_REAL, mapper.createObjectNode()));
         byte[] body = mvc.perform(post("/api/evaluation/batches").contentType(MediaType.APPLICATION_JSON)

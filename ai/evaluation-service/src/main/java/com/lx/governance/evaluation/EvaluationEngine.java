@@ -19,7 +19,7 @@ import static com.lx.governance.evaluation.EvaluationModels.*;
 /** 确定性规则评测，不将关键词匹配解释为医学正确性或语义评测。 */
 @Component
 public class EvaluationEngine {
-    public static final String GRADER_VERSION = "deterministic-v1";
+    public static final String GRADER_VERSION = "deterministic-v2";
     private final ObjectMapper mapper;
 
     public EvaluationEngine(ObjectMapper mapper) { this.mapper = mapper; }
@@ -53,6 +53,8 @@ public class EvaluationEngine {
                             && !rule.expected().asText().isBlank(), "文本规则需要非空字符串 expected");
                     case EQUALS_FIELD, SUBSET_OF_FIELD -> pointer(rule.referencePath());
                     case EXISTS -> { }
+                    case HUMAN_REVIEW -> require("/review".equals(rule.path()) && rule.severity() == Severity.SAFETY,
+                            "HUMAN_REVIEW 必须使用 /review 路径及 SAFETY 级别");
                 }
             }
         }
@@ -95,7 +97,10 @@ public class EvaluationEngine {
                     results.add(new CaseResult(sample.id(), trial, sample.scenario(), Status.ERROR, List.of(), error, observation));
                     continue;
                 }
-                List<Finding> findings = sample.rules().stream().map(r -> grade(r, observation.output())).toList();
+                List<Finding> findings = sample.rules().stream().map(r -> r.operator() == Operator.HUMAN_REVIEW
+                        ? new Finding(r.id(), r.severity(), HumanReviewValidation.valid(mapper, dataset, request, observation),
+                                r.description(), mapper.valueToTree("审核内容与快照校验"), mapper.valueToTree("完整且匹配当前观测"))
+                        : grade(r, observation.output())).toList();
                 Status status = findings.stream().allMatch(Finding::passed) ? Status.PASS : Status.FAIL;
                 results.add(new CaseResult(sample.id(), trial, sample.scenario(), status, findings, null, observation));
             }
@@ -117,6 +122,7 @@ public class EvaluationEngine {
             case CONTAINS -> actual.isTextual() && actual.asText().contains(expected.asText());
             case NOT_CONTAINS -> actual.isTextual() && !actual.asText().contains(expected.asText());
             case SUBSET_OF_FIELD -> subset(actual, expected);
+            case HUMAN_REVIEW -> throw new IllegalStateException("人工审核必须绑定运行快照");
         };
         return new Finding(rule.id(), rule.severity(), passed, rule.description(), actual, expected);
     }

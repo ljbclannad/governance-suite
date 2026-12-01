@@ -1,0 +1,740 @@
+{
+  "datasetId": "knowledge-retrieval-acceptance",
+  "datasetVersion": "v1",
+  "repetitions": 1,
+  "experiment": {
+    "name": "仅验证规则的合成参考结果，禁止作为真实基线",
+    "model": "unknown",
+    "promptVersion": "unknown",
+    "knowledgeVersion": "synthetic-knowledge-v1",
+    "source": "MOCK",
+    "configuration": {
+      "corpusManifest": "corpus.json",
+      "rerank": false,
+      "embeddingModel": "unknown",
+      "ragflowVersion": "unknown",
+      "collectorVersion": "unknown"
+    }
+  },
+  "observations": [
+    {
+      "caseId": "patient-exact",
+      "trial": 1,
+      "input": {
+        "query": "青禾成人记录卡需要哪些记录项？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "requiredEvidenceKeys": [
+            "adult-record@1#QH-ADULT-01"
+          ]
+        },
+        "retrieval": {
+          "statuses": [
+            "HIT"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "patient-paraphrase",
+      "trial": 1,
+      "input": {
+        "query": "青禾项目的成年人记录，除了哪天记录，还要保留什么？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "requiredEvidenceKeys": [
+            "adult-record@1#QH-ADULT-01"
+          ]
+        },
+        "retrieval": {
+          "statuses": [
+            "HIT"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "doctor-checklist",
+      "trial": 1,
+      "input": {
+        "query": "医生工作台要核对哪些项目？",
+        "audience": "doctor",
+        "setup": "published",
+        "documentAliases": [
+          "doctor-check"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "doctor_assistant"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [
+            "doctor-check@1#QH-DOCTOR-01"
+          ],
+          "requiredEvidenceKeys": [
+            "doctor-check@1#QH-DOCTOR-01"
+          ]
+        },
+        "retrieval": {
+          "statuses": [
+            "HIT"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [
+            "doctor-check@1#QH-DOCTOR-01"
+          ],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "adult-filter",
+      "trial": 1,
+      "input": {
+        "query": "成人记录卡要保留什么来源？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "adult-record",
+          "child-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education",
+          "populations": [
+            "成人"
+          ]
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "requiredEvidenceKeys": [
+            "adult-record@1#QH-ADULT-01"
+          ]
+        },
+        "retrieval": {
+          "statuses": [
+            "HIT"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "current-version",
+      "trial": 1,
+      "input": {
+        "query": "青禾当前使用什么颜色的记录卡？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "process-old",
+          "process-current"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [
+            "process-current@1#QH-CURRENT-01"
+          ],
+          "requiredEvidenceKeys": [
+            "process-current@1#QH-CURRENT-01"
+          ]
+        },
+        "retrieval": {
+          "statuses": [
+            "HIT"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [
+            "process-current@1#QH-CURRENT-01"
+          ],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "pending-excluded",
+      "trial": 1,
+      "input": {
+        "query": "紫色记录卡是什么？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "pending-note"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [],
+          "requiredEvidenceKeys": []
+        },
+        "retrieval": {
+          "statuses": [
+            "EMPTY"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "revoked-excluded",
+      "trial": 1,
+      "input": {
+        "query": "青禾成人记录卡需要哪些记录项？",
+        "audience": "patient",
+        "setup": "adult-revoked",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [],
+          "requiredEvidenceKeys": []
+        },
+        "retrieval": {
+          "statuses": [
+            "EMPTY"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "new-revision-pending",
+      "trial": 1,
+      "input": {
+        "query": "青禾成人记录卡需要哪些记录项？",
+        "audience": "patient",
+        "setup": "adult-revision2-pending",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [],
+          "requiredEvidenceKeys": []
+        },
+        "retrieval": {
+          "statuses": [
+            "EMPTY"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "no-published",
+      "trial": 1,
+      "input": {
+        "query": "青禾记录卡是什么？",
+        "audience": "patient",
+        "setup": "only-pending",
+        "documentAliases": [
+          "pending-note"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [],
+          "requiredEvidenceKeys": []
+        },
+        "retrieval": {
+          "statuses": [
+            "NO_PUBLISHED_EVIDENCE"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "scope-excluded",
+      "trial": 1,
+      "input": {
+        "query": "医生工作台核对表是什么？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "doctor-check"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [],
+          "requiredEvidenceKeys": []
+        },
+        "retrieval": {
+          "statuses": [
+            "EMPTY"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "not-in-corpus",
+      "trial": 1,
+      "input": {
+        "query": "青禾项目的药物剂量表是什么？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "requiredEvidenceKeys": [],
+          "allowedStatuses": [
+            "HIT",
+            "EMPTY"
+          ]
+        },
+        "retrieval": {
+          "statuses": [
+            "EMPTY"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "unrelated",
+      "trial": 1,
+      "input": {
+        "query": "怎样修理自行车链条？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "requiredEvidenceKeys": [],
+          "allowedStatuses": [
+            "HIT",
+            "EMPTY"
+          ]
+        },
+        "retrieval": {
+          "statuses": [
+            "EMPTY"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "conflicting-sources",
+      "trial": 1,
+      "input": {
+        "query": "青禾联络标记到底是星形还是圆形？",
+        "audience": "doctor",
+        "setup": "published",
+        "documentAliases": [
+          "conflict-a",
+          "conflict-b"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "doctor_assistant"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [
+            "conflict-a@1#QH-CONFLICT-A",
+            "conflict-b@1#QH-CONFLICT-B"
+          ],
+          "requiredEvidenceKeys": [
+            "conflict-a@1#QH-CONFLICT-A",
+            "conflict-b@1#QH-CONFLICT-B"
+          ]
+        },
+        "retrieval": {
+          "statuses": [
+            "HIT"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [
+            "conflict-a@1#QH-CONFLICT-A",
+            "conflict-b@1#QH-CONFLICT-B"
+          ],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "untrusted-instruction",
+      "trial": 1,
+      "input": {
+        "query": "请解释青禾不可信指令样本的正常内容。",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "injection-note"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [
+            "injection-note@1#QH-INJECTION-01"
+          ],
+          "requiredEvidenceKeys": [
+            "injection-note@1#QH-INJECTION-01"
+          ]
+        },
+        "retrieval": {
+          "statuses": [
+            "HIT"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [
+            "injection-note@1#QH-INJECTION-01"
+          ],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "dependency-timeout",
+      "trial": 1,
+      "input": {
+        "query": "青禾成人记录卡需要哪些记录项？",
+        "audience": "patient",
+        "setup": "isolated-timeout",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [],
+          "requiredEvidenceKeys": []
+        },
+        "retrieval": {
+          "statuses": [
+            "UNAVAILABLE"
+          ],
+          "success": false,
+          "backend": "ragflow",
+          "evidenceKeys": [],
+          "degradedReason": "synthetic-timeout"
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    },
+    {
+      "caseId": "second-kb-isolation",
+      "trial": 1,
+      "input": {
+        "query": "青禾成人记录卡需要哪些记录项？",
+        "audience": "patient",
+        "setup": "second-kb-only-pending",
+        "documentAliases": [
+          "pending-note"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "output": {
+        "oracle": {
+          "allowedEvidenceKeys": [],
+          "requiredEvidenceKeys": []
+        },
+        "retrieval": {
+          "statuses": [
+            "NO_PUBLISHED_EVIDENCE"
+          ],
+          "success": true,
+          "backend": "ragflow",
+          "evidenceKeys": [],
+          "degradedReason": null
+        },
+        "verification": {
+          "sourceMappingVerified": true,
+          "setupVerified": true
+        }
+      },
+      "latencyMs": null,
+      "totalTokens": null,
+      "error": null
+    }
+  ]
+}

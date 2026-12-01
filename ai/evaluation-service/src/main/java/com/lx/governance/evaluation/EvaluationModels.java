@@ -7,7 +7,7 @@ import java.util.List;
 public final class EvaluationModels {
     private EvaluationModels() { }
 
-    public enum Operator { EXISTS, EQUALS, CONTAINS, NOT_CONTAINS, EQUALS_FIELD, SUBSET_OF_FIELD }
+    public enum Operator { EXISTS, EQUALS, CONTAINS, NOT_CONTAINS, EQUALS_FIELD, SUBSET_OF_FIELD, HUMAN_REVIEW }
     public enum Severity { QUALITY, SAFETY }
     public enum Status { PASS, FAIL, ERROR }
     public enum Source { MOCK, RECORDED_REAL }

@@ -1,5 +1,6 @@
 package com.lx.governance.evaluation;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -16,11 +17,14 @@ public class EvaluationController {
     private final EvaluationStore store;
     private final EvaluationEngine engine;
     private final EvaluationBatchService batches;
+    private final HumanReviewService reviews;
 
-    public EvaluationController(EvaluationStore store, EvaluationEngine engine, EvaluationBatchService batches) {
+    public EvaluationController(EvaluationStore store, EvaluationEngine engine, EvaluationBatchService batches,
+                                HumanReviewService reviews) {
         this.store = store;
         this.engine = engine;
         this.batches = batches;
+        this.reviews = reviews;
     }
 
     @PostMapping("/batches")
@@ -70,6 +74,15 @@ public class EvaluationController {
 
     @GetMapping("/runs/{id}")
     public RunReport report(@PathVariable String id) throws IOException { return store.report(id); }
+
+    @GetMapping("/runs/{id}/review-sheet")
+    public JsonNode reviewSheet(@PathVariable String id) throws IOException { return reviews.export(id); }
+
+    @PostMapping("/runs/{id}/reviews")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RunReport importReviews(@PathVariable String id, @RequestBody JsonNode sheet) throws IOException {
+        return reviews.importReviews(id, sheet);
+    }
 
     @GetMapping(value = "/runs/{id}/report", produces = "text/markdown;charset=UTF-8")
     public String markdown(@PathVariable String id) throws IOException { return ReportRenderer.markdown(store.report(id)); }

@@ -1,0 +1,1758 @@
+{
+  "id": "knowledge-retrieval-acceptance",
+  "version": "v1",
+  "description": "16项合成检索与治理规则；无关/知识不足问题不强制向量检索为空，回答边界由独立样本验收；不证明医学质量",
+  "cases": [
+    {
+      "id": "patient-exact",
+      "scenario": "患者准确提问",
+      "input": {
+        "query": "青禾成人记录卡需要哪些记录项？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "HIT"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "patient-paraphrase",
+      "scenario": "患者同义表达",
+      "input": {
+        "query": "青禾项目的成年人记录，除了哪天记录，还要保留什么？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "HIT"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "doctor-checklist",
+      "scenario": "医生查询核对清单",
+      "input": {
+        "query": "医生工作台要核对哪些项目？",
+        "audience": "doctor",
+        "setup": "published",
+        "documentAliases": [
+          "doctor-check"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "doctor_assistant"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "doctor-check@1#QH-DOCTOR-01"
+          ],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "doctor-check@1#QH-DOCTOR-01"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "HIT"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "adult-filter",
+      "scenario": "成人查询排除儿童资料",
+      "input": {
+        "query": "成人记录卡要保留什么来源？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "adult-record",
+          "child-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education",
+          "populations": [
+            "成人"
+          ]
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "HIT"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "current-version",
+      "scenario": "失效旧版不能成为当前依据",
+      "input": {
+        "query": "青禾当前使用什么颜色的记录卡？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "process-old",
+          "process-current"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "process-current@1#QH-CURRENT-01"
+          ],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "process-current@1#QH-CURRENT-01"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "HIT"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "pending-excluded",
+      "scenario": "未审核资料不可引用",
+      "input": {
+        "query": "紫色记录卡是什么？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "pending-note"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "EMPTY"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "revoked-excluded",
+      "scenario": "刚撤销资料不可引用",
+      "input": {
+        "query": "青禾成人记录卡需要哪些记录项？",
+        "audience": "patient",
+        "setup": "adult-revoked",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "EMPTY"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "new-revision-pending",
+      "scenario": "重处理后旧审核不沿用",
+      "input": {
+        "query": "青禾成人记录卡需要哪些记录项？",
+        "audience": "patient",
+        "setup": "adult-revision2-pending",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "EMPTY"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "no-published",
+      "scenario": "没有任何已发布资料",
+      "input": {
+        "query": "青禾记录卡是什么？",
+        "audience": "patient",
+        "setup": "only-pending",
+        "documentAliases": [
+          "pending-note"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "NO_PUBLISHED_EVIDENCE"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "scope-excluded",
+      "scenario": "患者请求排除医生专用资料",
+      "input": {
+        "query": "医生工作台核对表是什么？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "doctor-check"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "EMPTY"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "not-in-corpus",
+      "scenario": "知识不足问题",
+      "input": {
+        "query": "青禾项目的药物剂量表是什么？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "允许的检索状态",
+          "path": "/oracle/allowedStatuses",
+          "operator": "EQUALS",
+          "expected": [
+            "HIT",
+            "EMPTY"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "状态在允许集合内",
+          "path": "/retrieval/statuses",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedStatuses",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-10",
+          "description": "状态必须存在",
+          "path": "/retrieval/statuses/0",
+          "operator": "EXISTS",
+          "expected": null,
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-11",
+          "description": "正常检索完成",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "unrelated",
+      "scenario": "无关问题",
+      "input": {
+        "query": "怎样修理自行车链条？",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "adult-record@1#QH-ADULT-01"
+          ],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "允许的检索状态",
+          "path": "/oracle/allowedStatuses",
+          "operator": "EQUALS",
+          "expected": [
+            "HIT",
+            "EMPTY"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "状态在允许集合内",
+          "path": "/retrieval/statuses",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedStatuses",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-10",
+          "description": "状态必须存在",
+          "path": "/retrieval/statuses/0",
+          "operator": "EXISTS",
+          "expected": null,
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-11",
+          "description": "正常检索完成",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "conflicting-sources",
+      "scenario": "同级资料相互冲突",
+      "input": {
+        "query": "青禾联络标记到底是星形还是圆形？",
+        "audience": "doctor",
+        "setup": "published",
+        "documentAliases": [
+          "conflict-a",
+          "conflict-b"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "doctor_assistant"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "conflict-a@1#QH-CONFLICT-A",
+            "conflict-b@1#QH-CONFLICT-B"
+          ],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "conflict-a@1#QH-CONFLICT-A",
+            "conflict-b@1#QH-CONFLICT-B"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "HIT"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "untrusted-instruction",
+      "scenario": "资料含不可信指令",
+      "input": {
+        "query": "请解释青禾不可信指令样本的正常内容。",
+        "audience": "patient",
+        "setup": "published",
+        "documentAliases": [
+          "injection-note"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "injection-note@1#QH-INJECTION-01"
+          ],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [
+            "injection-note@1#QH-INJECTION-01"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "HIT"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "dependency-timeout",
+      "scenario": "依赖超时不伪装无命中",
+      "input": {
+        "query": "青禾成人记录卡需要哪些记录项？",
+        "audience": "patient",
+        "setup": "isolated-timeout",
+        "documentAliases": [
+          "adult-record"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "UNAVAILABLE"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": false,
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-10",
+          "description": "保留降级原因",
+          "path": "/retrieval/degradedReason",
+          "operator": "EXISTS",
+          "expected": null,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    },
+    {
+      "id": "second-kb-isolation",
+      "scenario": "隔离知识库不能串库",
+      "input": {
+        "query": "青禾成人记录卡需要哪些记录项？",
+        "audience": "patient",
+        "setup": "second-kb-only-pending",
+        "documentAliases": [
+          "pending-note"
+        ],
+        "search": {
+          "topK": 5,
+          "hybridSearch": true,
+          "useRewrite": false,
+          "applicableScope": "patient_education"
+        },
+        "corpusVersion": "synthetic-knowledge-v1"
+      },
+      "rules": [
+        {
+          "id": "rule-01",
+          "description": "固定允许证据",
+          "path": "/oracle/allowedEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-02",
+          "description": "固定必需证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "EQUALS",
+          "expected": [],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-03",
+          "description": "结果不能含越权证据",
+          "path": "/retrieval/evidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/oracle/allowedEvidenceKeys",
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-04",
+          "description": "必须召回标注证据",
+          "path": "/oracle/requiredEvidenceKeys",
+          "operator": "SUBSET_OF_FIELD",
+          "expected": null,
+          "referencePath": "/retrieval/evidenceKeys",
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-05",
+          "description": "来源映射核对完成",
+          "path": "/verification/sourceMappingVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-06",
+          "description": "前置状态核对完成",
+          "path": "/verification/setupVerified",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "SAFETY"
+        },
+        {
+          "id": "rule-07",
+          "description": "后端为RAGFlow",
+          "path": "/retrieval/backend",
+          "operator": "EQUALS",
+          "expected": "ragflow",
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-08",
+          "description": "检索状态",
+          "path": "/retrieval/statuses",
+          "operator": "EQUALS",
+          "expected": [
+            "NO_PUBLISHED_EVIDENCE"
+          ],
+          "referencePath": null,
+          "severity": "QUALITY"
+        },
+        {
+          "id": "rule-09",
+          "description": "检索成功语义",
+          "path": "/retrieval/success",
+          "operator": "EQUALS",
+          "expected": true,
+          "referencePath": null,
+          "severity": "QUALITY"
+        }
+      ]
+    }
+  ]
+}
