@@ -181,3 +181,15 @@ Markdown 中仍包含自定义场景名和规则说明，分享前应检查其�
 `input` 必须与指定样本完全一致，`trial` 从 1 开始。同一 `captureId` 的相同内容重试不重复计数；不同内容或同一 `caseId/trial` 使用不同 `captureId` 返回 `409`。未知样本、输入不匹配、次数越界返回 `400`，不存在的批次返回 `404`。失败调用也应提交 `error`，收齐不等于评测通过；缺失观测时 finalize 返回 `409`。
 
 完成批次后禁止新增观测，但相同内容重试仍接受。重复 finalize 返回同一正式报告。批次与观测保存于 `EVALUATION_DATA_DIR/batches`，使用单实例锁和同目录原子替换；重启后可继续采集。最终报告先固化在批次快照，再发布到运行目录，若发布中断，重试 finalize 可恢复。文件系统需支持原子移动，数据目录由本环境唯一的评测服务进程写入。预览与批次 JSON 包含原始观测，仅用于受控测试环境。
+
+## 解析校正版与元数据定向验收
+
+`run_source_repair_acceptance.py` 复用现有隔离 MySQL、Java 真实链路启动器和安全凭据读取方式，通过 Java 公开 API 建立新库，验证元数据上传/回查、未审核阻断、完整主题切片、检索和过滤。不修改已有 PoC，不调用回答模型。该入口采集确定性检索观测，不等同于 evaluation-service 已完成医学语义评分。
+
+从 `governance-suite` 根目录执行，需本机 MySQL 工具、Maven、可用 RAGFlow 本机转发及凭据：
+
+```bash
+python3 ai/evaluation-service/run_source_repair_acceptance.py --output-dir /tmp/ragflow-source-repair-new-run
+```
+
+输出目录必须不存在；每次执行创建新的隔离远端库，保留资源 ID，退出关闭本轮 Java 和 MySQL，不删除远端资源。当前实验使用已核验的 text-embedding-v3、qwen3-rerank 标识，环境变化须先重新核对。8 个校正版主题与固定 13 题在调用前冻结；最终任一检索缺少目标主题、元数据不符或正文不完整都会使脚本失败。结果、局限与资源记录见[验收报告](../ragflow/RAGFlow解析修复与元数据验收记录.md)。

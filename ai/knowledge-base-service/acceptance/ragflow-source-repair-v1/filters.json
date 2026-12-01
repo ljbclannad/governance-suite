@@ -1,0 +1,62 @@
+{
+  "table": {
+    "retrievalStatus": "HIT",
+    "backend": "ragflow",
+    "degradedReason": null,
+    "success": true,
+    "results": [
+      {
+        "chunkId": "doc_851de999d6dd001997e1f4d62bd9b421_1_0",
+        "docId": "doc_851de999d6dd001997e1f4d62bd9b421",
+        "title": "国家基层肥胖症综合管理技术指南（2025）",
+        "tags": "doc_type:指南,source_type:guideline,version:2025,population:成人,review_status:approved,reviewer:isolated-engineering-check,review_comment:仅本轮工程验收，不构成专业医学审核或正式发布",
+        "businessDomain": "medical",
+        "source": "original-pdf-engineering-correction",
+        "applicableScope": "patient_education,doctor_assistant",
+        "trustLevel": "HIGH",
+        "content": "# 国家基层肥胖症综合管理技术指南（2025）\n## 附录4 成年一般人群超重/肥胖运动干预方案\n原始PDF第10页。\n项目分为有氧运动和抗阻运动，以下逐列保留频率、强度、时间/推荐量和类型。\n有氧运动：频率≥5天/周；强度为心率处于靶心率区间，靶心率=(220−年龄−静态心率)×(60%～80%运动强度)+静态心率。时间/推荐量：减重期间150～420min/周；体重维持阶段200～300min/周。类型：快走、骑车、游泳、广场舞等。\n抗阻运动：频率2～3天/周；动态抗阻训练采用个人最大负荷强度的50%～70%。时间/推荐量：静态抗阻运动每次持续2min，运动12～15min；动态抗阻运动每个肌群练习2～4组，每组重复10～15次。类型：健身器械、哑铃、杠铃、弹力带或身体自重训练等。\n本表适用于成年一般人群超重/肥胖运动干预；有氧运动两个阶段的时间不能混为同一个推荐值。",
+        "score": 0.7187530084285715,
+        "metadata": {
+          "sourceMetadata": {
+            "version": "2025",
+            "publishDate": "2025-07",
+            "pageStart": 10,
+            "pageEnd": 10,
+            "section": "附录4 成年一般人群超重/肥胖运动干预方案",
+            "contentType": "表格",
+            "populations": [
+              "成人"
+            ],
+            "originalFile": "04_国家基层肥胖症综合管理技术指南_2025.pdf",
+            "originalSha256": "dd2bab510dbe51bba1bf3f904a83b41c308d9be2e94649a5bf30168889eeb6e1",
+            "publisher": "中华医学会糖尿病学分会、国家基本公共卫生服务项目基层糖尿病防治管理办公室",
+            "title": "国家基层肥胖症综合管理技术指南（2025）",
+            "reviewStatus": "approved"
+          },
+          "indexRevision": 1,
+          "positions": null,
+          "retrievalScore": 0.6387530084285715,
+          "scoreType": "ragflow_hybrid_with_medical_rules"
+        },
+        "hitReason": "ragflow"
+      }
+    ],
+    "totalCount": 1
+  },
+  "publisher": {
+    "retrievalStatus": "EMPTY",
+    "backend": "ragflow",
+    "degradedReason": null,
+    "success": true,
+    "results": [],
+    "totalCount": 0
+  },
+  "population": {
+    "retrievalStatus": "EMPTY",
+    "backend": "ragflow",
+    "degradedReason": null,
+    "success": true,
+    "results": [],
+    "totalCount": 0
+  }
+}

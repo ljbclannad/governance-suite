@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "scope": "只修复已知失真表图和相关完整主题，不代表整份PDF均已校对",
+  "documents": [
+    {
+      "id": "D2-18-01",
+      "alias": "D2",
+      "title": "成人肥胖食养指南（2024）",
+      "file": "normalized/D2-18-01.md",
+      "sha256": "8648fc9642e4695c50964b477965b8b7644e4865ecc92a53cf810812ddcf0ce9",
+      "sourceMetadata": {
+        "version": "2024",
+        "publishDate": "2024",
+        "pageStart": 18,
+        "pageEnd": 18,
+        "section": "表2.2 蔬菜类食物交换表",
+        "contentType": "表格",
+        "populations": [
+          "成人"
+        ],
+        "originalFile": "02_成人肥胖食养指南_2024.pdf",
+        "originalSha256": "ce7e43937883f2d89bb3b505a410d023df510027e2015457d2800e98f5a330a2",
+        "publisher": "国家卫生健康委办公厅"
+      },
+      "reviewStatus": "pending",
+      "verification": "Codex逐页视觉核对；待专业内容审核"
+    },
+    {
+      "id": "D3-15-02",
+      "alias": "D3",
+      "title": "体重管理指导原则（2024）",
+      "file": "normalized/D3-15-02.md",
+      "sha256": "984494274e0dd3b7b6478bc36d720ac057d9f377c6fb532dd780f6295b365e3c",
+      "sourceMetadata": {
+        "version": "2024",
+        "publishDate": "2024",
+        "pageStart": 15,
+        "pageEnd": 15,
+        "section": "六、规范化体重管理流程：成年人体重管理规范化流程图",
+        "contentType": "流程图",
+        "populations": [
+          "成人"
+        ],
+        "originalFile": "03_体重管理指导原则_2024.pdf",
+        "originalSha256": "7a801bfd1cb5a40653a99f731aeaf7c061be63d7d983ff35415d450eeef3d02c",
+        "publisher": "国家卫生健康委办公厅"
+      },
+      "reviewStatus": "pending",
+      "verification": "Codex逐页视觉核对；待专业内容审核"
+    },
+    {
+      "id": "D4-02-03",
+      "alias": "D4",
+      "title": "国家基层肥胖症综合管理技术指南（2025）",
+      "file": "normalized/D4-02-03.md",
+      "sha256": "0cdf1795300da23fb4625e8480e032b381e422ba6a1f25646ca97ea8609d89af",
+      "sourceMetadata": {
+        "version": "2025",
+        "publishDate": "2025-07",
+        "pageStart": 2,
+        "pageEnd": 2,
+        "section": "管理基本要求",
+        "contentType": "正文",
+        "populations": [
+          "成人"
+        ],
+        "originalFile": "04_国家基层肥胖症综合管理技术指南_2025.pdf",
+        "originalSha256": "dd2bab510dbe51bba1bf3f904a83b41c308d9be2e94649a5bf30168889eeb6e1",
+        "publisher": "中华医学会糖尿病学分会、国家基本公共卫生服务项目基层糖尿病防治管理办公室"
+      },
+      "reviewStatus": "pending",
+      "verification": "Codex逐页视觉核对；待专业内容审核"
+    },
+    {
+      "id": "D4-04-04",
+      "alias": "D4",
+      "title": "国家基层肥胖症综合管理技术指南（2025）",
+      "file": "normalized/D4-04-04.md",
+      "sha256": "d5b8e638a9a6b9f47f6aa9bc2a60dde316646ce561e5dec6f63481a9c2fe3751",
+      "sourceMetadata": {
+        "version": "2025",
+        "publishDate": "2025-07",
+        "pageStart": 4,
+        "pageEnd": 4,
+        "section": "肥胖症的分级和评估（表1）",
+        "contentType": "混合",
+        "populations": [
+          "成人"
+        ],
+        "originalFile": "04_国家基层肥胖症综合管理技术指南_2025.pdf",
+        "originalSha256": "dd2bab510dbe51bba1bf3f904a83b41c308d9be2e94649a5bf30168889eeb6e1",
+        "publisher": "中华医学会糖尿病学分会、国家基本公共卫生服务项目基层糖尿病防治管理办公室"
+      },
+      "reviewStatus": "pending",
+      "verification": "Codex逐页视觉核对；待专业内容审核"
+    },
+    {
+      "id": "D4-04-05",
+      "alias": "D4",
+      "title": "国家基层肥胖症综合管理技术指南（2025）",
+      "file": "normalized/D4-04-05.md",
+      "sha256": "9750c2e07d941baf8f7e7e3503713ee2fa2780090831d4c05ac2f5a9177a79ce",
+      "sourceMetadata": {
+        "version": "2025",
+        "publishDate": "2025-07",
+        "pageStart": 4,
+        "pageEnd": 4,
+        "section": "肥胖症的综合管理：原则、减重目标与饮食治疗",
+        "contentType": "正文",
+        "populations": [
+          "成人"
+        ],
+        "originalFile": "04_国家基层肥胖症综合管理技术指南_2025.pdf",
+        "originalSha256": "dd2bab510dbe51bba1bf3f904a83b41c308d9be2e94649a5bf30168889eeb6e1",
+        "publisher": "中华医学会糖尿病学分会、国家基本公共卫生服务项目基层糖尿病防治管理办公室"
+      },
+      "reviewStatus": "pending",
+      "verification": "Codex逐页视觉核对；待专业内容审核"
+    },
+    {
+      "id": "D4-10-06",
+      "alias": "D4",
+      "title": "国家基层肥胖症综合管理技术指南（2025）",
+      "file": "normalized/D4-10-06.md",
+      "sha256": "78ad9652c60b3f83c511c5fea3119c58eff463c6633880885359fd7c5e02d7fa",
+      "sourceMetadata": {
+        "version": "2025",
+        "publishDate": "2025-07",
+        "pageStart": 10,
+        "pageEnd": 10,
+        "section": "附录4 成年一般人群超重/肥胖运动干预方案",
+        "contentType": "表格",
+        "populations": [
+          "成人"
+        ],
+        "originalFile": "04_国家基层肥胖症综合管理技术指南_2025.pdf",
+        "originalSha256": "dd2bab510dbe51bba1bf3f904a83b41c308d9be2e94649a5bf30168889eeb6e1",
+        "publisher": "中华医学会糖尿病学分会、国家基本公共卫生服务项目基层糖尿病防治管理办公室"
+      },
+      "reviewStatus": "pending",
+      "verification": "Codex逐页视觉核对；待专业内容审核"
+    },
+    {
+      "id": "D5-11-07",
+      "alias": "D5",
+      "title": "中国肥胖行为与生活方式干预指南（2026）",
+      "file": "normalized/D5-11-07.md",
+      "sha256": "1c39146af38bfdd0490f335b7c451fcdf204886ef71372a9b60e0a3e938552c8",
+      "sourceMetadata": {
+        "version": "2026",
+        "publishDate": "2026-06",
+        "pageStart": 11,
+        "pageEnd": 11,
+        "section": "图1 肥胖患者行为与生活方式干预（BLIs）流程图",
+        "contentType": "流程图",
+        "populations": [
+          "成人"
+        ],
+        "originalFile": "05_中国肥胖行为与生活方式干预指南_2026.pdf",
+        "originalSha256": "45f6423cf0dc2795684e666bff1563ec7b16016cf61a73052c447d4eef90e313",
+        "publisher": "中国营养学会肥胖防控分会"
+      },
+      "reviewStatus": "pending",
+      "verification": "Codex逐页视觉核对；待专业内容审核"
+    },
+    {
+      "id": "D5-18-08",
+      "alias": "D5",
+      "title": "中国肥胖行为与生活方式干预指南（2026）",
+      "file": "normalized/D5-18-08.md",
+      "sha256": "dc4786a9abd315ba1cdacfe2497e7f0df5e429a3e67b6e86b5b2ee399394c957",
+      "sourceMetadata": {
+        "version": "2026",
+        "publishDate": "2026-06",
+        "pageStart": 18,
+        "pageEnd": 18,
+        "section": "表14 肥胖干预评价设计主要类型及适用场景",
+        "contentType": "表格",
+        "populations": [
+          "成人"
+        ],
+        "originalFile": "05_中国肥胖行为与生活方式干预指南_2026.pdf",
+        "originalSha256": "45f6423cf0dc2795684e666bff1563ec7b16016cf61a73052c447d4eef90e313",
+        "publisher": "中国营养学会肥胖防控分会"
+      },
+      "reviewStatus": "pending",
+      "verification": "Codex逐页视觉核对；待专业内容审核"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "unpublishedBlocked": true,
+  "metadataRoundTrip": true,
+  "filterChecks": true,
+  "cases": 13,
+  "requests": 39,
+  "completeByConfiguration": {
+    "(False, False)": {
+      "complete": 13,
+      "total": 13,
+      "unavailable": 0
+    },
+    "(True, False)": {
+      "complete": 13,
+      "total": 13,
+      "unavailable": 0
+    },
+    "(True, True)": {
+      "complete": 13,
+      "total": 13,
+      "unavailable": 0
+    }
+  },
+  "scope": "8个校对主题的定向回归；不是五份PDF全量泛化验收，也不包含模型回答质量"
+}
