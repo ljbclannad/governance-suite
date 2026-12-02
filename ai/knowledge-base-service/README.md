@@ -219,14 +219,42 @@ python3 ai/scripts/run_java_acceptance.py --suite knowledge-recovery
 
 - `publisher` 为发布机构；`version` 为原资料版本；`publishDate` 支持 `yyyy`、`yyyy-MM`、`yyyy-MM-dd`，只填写原始资料可证实的精度。
 - `pageStart`、`pageEnd` 同时提供，采用原始 PDF 从 1 开始的物理页码，不能混用印刷页码、校正版页码或 RAGFlow 坐标；起始页不能大于结束页。`section` 记录原文章节或表图名称。整份 PDF 不应填成某个特定片段的页码。
-- `contentType` 允许正文、表格、流程图、目录、参考文献、混合；`populations` 为人群数组。内容类型按导入单元标记；混合 PDF 不会自动获得逐片段分类。`originalFile`、`originalSha256` 用于回查校正版对应的原件，平台不会据此推断内容正确。
+- `contentType` 允许正文、表格、流程图、目录、参考文献、混合；`populations` 为人群数组，去除首尾空白、归一化现有别名后按输入顺序去重，例如 `" 成人 "`、`"adult"`、`"成年人"` 均归为 `"成人"`。内容类型按导入单元标记；混合 PDF 不会自动获得逐片段分类。`originalFile`、`originalSha256` 用于回查校正版对应的原件，平台不会据此推断内容正确。
 - 未知字段、重复 JSON 键、尾随载荷、错误类型、无效日期、越界页码以及上传者自报 `reviewStatus` 会被拒绝。未提供的信息留空，不由模型补猜。整个 JSON 上限 8000 字符。
 - 本地批量 manifest 的 `documents[].sourceMetadata` 使用 JSON 对象，经相同校验传入上传链路；仍需单独审核，不自动批准资料。
+- 上传标签中的版本、发布日期、人群仅在对应结构化字段缺失时补入来源快照；显式 `sourceMetadata` 字段优先，并同步生成最终标签。只有完整日期生成 `publish_date` 标签；同一版本或日期存在多个不同标签且没有结构化字段覆盖时拒绝输入。
+- 最终合并标签最多 512 个字符，与数据库字段长度一致。上传在保存原件、登记文档和任务前校验；治理操作增加审核标签后也校验，超限时整个事务回滚，不留下部分审核状态或事件。
 
-资料元数据写入 `knowledge_document.source_metadata`，详情接口返回规范化 JSON 字符串。同步任务在解析前对已绑定的远端文档调用 `PATCH .../documents/{document_id}` 写入 `meta_fields`；失败沿用原任务重试，不创建第二份文档。远端字段是上传时的来源快照，不携带本地审核状态。治理接口后来更正的版本、发布日期，以本地返回值为准，不把远端快照当作当前发布权限。[接口依据](https://ragflow.io/docs/v1.0.0/http_api_reference)
+内部以不可变的 `SourceMetadata` 保存来源事实，在输入、数据库和 HTTP 边界转换 JSON。规范化来源快照写入 `knowledge_document.source_metadata`，不会被后续治理覆盖。详情、列表、上传及治理响应中的 `sourceMetadata` 返回该快照的 JSON 字符串；新增 `currentSourceMetadata` 对象包含当前有效版本、发布日期、标题与审核状态，与检索引用使用相同的治理视图。
+
+同步任务在解析前对已绑定的远端文档调用 `PATCH .../documents/{document_id}` 写入 `meta_fields`；失败沿用原任务重试，不创建第二份文档。远端字段是上传时的来源快照，不携带本地审核状态。治理接口后来更正的版本、发布日期，以本地返回值为准，不把远端快照当作当前发布权限。[接口依据](https://ragflow.io/docs/v1.0.0/http_api_reference)
 
 检索请求支持 `publisher`、`section` 精确匹配，`contentTypes` 同字段 OR；与其他过滤字段 AND。既有 `populations`、`version`、`publishDateFrom` 继续使用本地标签过滤。只有完整发布日期参与 `publishDateFrom` 比较；仅有年或年月时不猜测具体日期，因此不会通过该日期下限筛选。空白名单不会向远端发起全库查询。
 
 检索结果的 `metadata.sourceMetadata` 是对象，包含上述来源事实及服务端补充的 `title`、当前 `reviewStatus`。患者回答证据卡的 `sourceMetadata`、医生工具结果的 `metadata.sourceMetadata` 保留这些字段；患者生成提示词中的来源信息计入原有 Token 预算。元数据不替代正文证据，也不会使未审核、已撤销或修订不一致的文档变为可引用。
 
 本次按全新环境修改 [模块初始化 SQL](src/main/resources/db/init_kb_service.sql) 并生成 [AI 总入口](../init-databases.sql)，无旧版本增量迁移脚本。隔离校正版、真实接口与检索结果见[解析修复及元数据验收](../ragflow/RAGFlow解析修复与元数据验收记录.md)。
+
+### 本地批量导入的预检与失败隔离
+
+`POST /api/kb/{kbId}/documents/local-batch-import` 的 `dryRun=true` 与实际导入使用同一条目绑定、文件类型及大小校验、元数据归一化和最终标签校验。预检返回规范化的 `tags`、`sourceMetadata`，不复制原件、不登记文档或同步任务，也不请求 RAGFlow。预检不验证知识库就绪状态、已有内容冲突或远端可用性；文件在预检后变更也可能影响实际导入结果。
+
+完整清单必须是有效 JSON 对象且 `documents` 为数组；语法错误、重复键、尾随 JSON 或整体结构错误会在导入开始前拒绝整个请求。有效数组内逐条绑定和处理：单条字段类型、元数据、文件路径或导入错误只影响该条，后续条目继续。
+
+每个结果包含从 1 开始的 `itemIndex`、来源路径以及可用的规范化元数据。失败结果的 `errorCode` 与 `errorMessage` 用于定位和修正对应条目：
+
+| 情况 | `status` | `errorCode` |
+| --- | --- | --- |
+| 预检通过 | `DRY_RUN` | 无 |
+| 实际接收成功 | 文档当前状态，通常为 `UPLOADED` | 无 |
+| 文件不存在或不是普通文件 | `FILE_NOT_FOUND` | `FILE_NOT_FOUND` |
+| 字段类型、元数据、文件类型或大小无效 | `FAILED` | `VALIDATION_FAILED` |
+| 文件读取或登记异常 | `FAILED` | `IMPORT_FAILED` |
+
+`importedDocuments` 仅统计实际接收成功的条目；`skippedDocuments = totalFiles - importedDocuments`，因此预检条目也计入 skipped。导入失败不回滚之前成功条目；修正后可重试，内容身份仍由现有上传去重逻辑核对。导入接收成功不等于解析或审核完成。
+
+元数据模型与批量隔离优化沿用现有初始化表结构，不新增迁移脚本。离线回归从 `governance-suite` 根目录运行：
+
+```bash
+mvn -q -f ai/knowledge-base-service/pom.xml -Dtest=SourceMetadataTest,LocalDocumentBatchImportServiceTest,DocumentProcessingServiceTest,RagflowSearchServiceTest test
+```

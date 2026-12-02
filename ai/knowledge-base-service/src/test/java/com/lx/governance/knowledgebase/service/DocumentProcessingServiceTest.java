@@ -34,4 +34,16 @@ class DocumentProcessingServiceTest extends RagflowFixture {
         var request=uploadRequest();request.setFile(new MockMultipartFile("file","file.exe","application/octet-stream",new byte[]{1}));
         assertThrows(IllegalArgumentException.class,()->service.uploadDocument(kbId,request));
     }
+
+    @Test void metadataOverflowDoesNotWriteOriginalOrRegisterJob() throws Exception {
+        var service = new DocumentProcessingService(store);
+        ReflectionTestUtils.setField(service,"uploadBasePath",directory.toString());
+        ReflectionTestUtils.setField(service,"maxFileSize",1024L);
+        var request = uploadRequest();
+        request.setTags("x".repeat(510)); request.setSourceMetadata("{\"version\":\"2025\"}");
+        request.setFile(new MockMultipartFile("file","test.txt","text/plain",new byte[]{1}));
+        assertThrows(IllegalArgumentException.class, () -> service.uploadDocument(kbId,request));
+        try (var files = Files.list(directory)) { assertEquals(0, files.count()); }
+        assertEquals(0, store.jobs(kbId).stream().filter(j -> "INGEST".equals(j.getOperation())).count());
+    }
 }

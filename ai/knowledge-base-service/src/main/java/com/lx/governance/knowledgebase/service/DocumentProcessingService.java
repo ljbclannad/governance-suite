@@ -30,13 +30,12 @@ public class DocumentProcessingService {
     private long maxFileSize;
 
     public KnowledgeDocument uploadDocument(String kbId, UploadDocumentRequest request) throws Exception {
-        request.setSourceMetadata(SourceMetadata.canonical(request.getSourceMetadata()));
+        SourceMetadata.normalizeUpload(request);
         MultipartFile file = request.getFile();
-        if (file == null || file.isEmpty() || file.getSize() > maxFileSize) throw new IllegalArgumentException("文件为空或超过大小限制");
+        if (file == null) throw new IllegalArgumentException("文件不能为空");
         if (kbId == null || !kbId.matches("kb_[A-Za-z0-9]+")) throw new IllegalArgumentException("知识库标识无效");
         String name = file.getOriginalFilename() == null ? "" : Path.of(file.getOriginalFilename()).getFileName().toString();
-        String type = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
-        if (!List.of("pdf", "md", "markdown", "txt").contains(type)) throw new IllegalArgumentException("仅支持 PDF、Markdown 和文本");
+        String type = validateFile(name,file.getSize(),maxFileSize);
         byte[] bytes = file.getBytes();
         String hash = digest(bytes);
         String docId = "doc_" + digest((kbId + ":" + hash).getBytes(StandardCharsets.UTF_8)).substring(0, 32);
@@ -55,6 +54,13 @@ public class DocumentProcessingService {
     public void activateDocument(String kbId, String docId) { store.archive(kbId, docId, false); }
     public KnowledgeDocument reprocessDocument(String kbId, String docId) { return store.reprocess(kbId, docId); }
     public List<KnowledgeDocumentChunk> listChunks(String docId) { return store.chunks(docId); }
+
+    public static String validateFile(String name, long size, long maxSize) {
+        if (size <= 0 || size > maxSize) throw new IllegalArgumentException("文件为空或超过大小限制");
+        String type = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT) : "";
+        if (!List.of("pdf", "md", "markdown", "txt").contains(type)) throw new IllegalArgumentException("仅支持 PDF、Markdown 和文本");
+        return type;
+    }
 
     private String digest(byte[] bytes) throws Exception { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)); }
 }

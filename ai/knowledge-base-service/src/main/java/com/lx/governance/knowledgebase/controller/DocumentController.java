@@ -22,7 +22,6 @@ import com.lx.governance.knowledgebase.service.DocumentParseResultService;
 import com.lx.governance.knowledgebase.service.DocumentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.BeanUtils;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -60,8 +59,7 @@ public class DocumentController {
         try {
             KnowledgeDocument document = documentProcessingService.uploadDocument(kbId, request);
 
-            DocumentInfoResponse response = new DocumentInfoResponse();
-            BeanUtils.copyProperties(document, response);
+            DocumentInfoResponse response = DocumentInfoResponse.from(document);
 
             return ApiResponse.ok(response, null);
 
@@ -162,8 +160,7 @@ public class DocumentController {
             return ApiResponse.fail("DOC_NOT_FOUND", "文档不存在", null);
         }
 
-        DocumentInfoResponse response = new DocumentInfoResponse();
-        BeanUtils.copyProperties(document, response);
+        DocumentInfoResponse response = DocumentInfoResponse.from(document);
 
         return ApiResponse.ok(response, null);
     }
@@ -179,8 +176,7 @@ public class DocumentController {
 
         List<DocumentInfoResponse> responses = documents.stream()
                 .map(doc -> {
-                    DocumentInfoResponse response = new DocumentInfoResponse();
-                    BeanUtils.copyProperties(doc, response);
+                    DocumentInfoResponse response = DocumentInfoResponse.from(doc);
                     return response;
                 })
                 .collect(Collectors.toList());
@@ -194,8 +190,7 @@ public class DocumentController {
             @PathVariable String docId) {
         try {
             KnowledgeDocument document = documentProcessingService.reprocessDocument(kbId, docId);
-            DocumentInfoResponse response = new DocumentInfoResponse();
-            BeanUtils.copyProperties(document, response);
+            DocumentInfoResponse response = DocumentInfoResponse.from(document);
             return ApiResponse.ok(response, null);
         } catch (IllegalArgumentException e) {
             return ApiResponse.fail("INVALID_STATE", e.getMessage(), null);
@@ -264,8 +259,7 @@ public class DocumentController {
             @RequestBody DocumentGovernanceUpdateRequest request) {
         try {
             KnowledgeDocument document = medicalDocumentGovernanceService.reviewDocument(kbId, docId, request);
-            DocumentInfoResponse response = new DocumentInfoResponse();
-            BeanUtils.copyProperties(document, response);
+            DocumentInfoResponse response = DocumentInfoResponse.from(document);
             return ApiResponse.ok(response, null);
         } catch (IllegalArgumentException e) {
             return ApiResponse.fail("INVALID_STATE", e.getMessage(), null);
@@ -282,8 +276,7 @@ public class DocumentController {
             @RequestBody DocumentGovernanceUpdateRequest request) {
         try {
             KnowledgeDocument document = medicalDocumentGovernanceService.invalidateDocument(kbId, docId, request);
-            DocumentInfoResponse response = new DocumentInfoResponse();
-            BeanUtils.copyProperties(document, response);
+            DocumentInfoResponse response = DocumentInfoResponse.from(document);
             return ApiResponse.ok(response, null);
         } catch (IllegalArgumentException e) {
             return ApiResponse.fail("INVALID_STATE", e.getMessage(), null);

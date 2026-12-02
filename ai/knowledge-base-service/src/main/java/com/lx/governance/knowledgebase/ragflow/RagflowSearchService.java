@@ -160,10 +160,10 @@ public class RagflowSearchService {
     }
 
     static boolean matches(SearchRequest request, KnowledgeDocument doc) {
-        Map<String, Object> metadata = SourceMetadata.parse(doc.getSourceMetadata());
-        if (!equalOrBlank(request.getPublisher(), (String) metadata.get("publisher"))
-                || !equalOrBlank(request.getSection(), (String) metadata.get("section"))) return false;
-        if (request.getContentTypes() != null && !request.getContentTypes().contains(metadata.get("contentType"))) return false;
+        SourceMetadata metadata = SourceMetadata.current(doc).effectiveSource();
+        if (!equalOrBlank(request.getPublisher(), metadata.publisher())
+                || !equalOrBlank(request.getSection(), metadata.section())) return false;
+        if (request.getContentTypes() != null && !request.getContentTypes().contains(metadata.contentType())) return false;
         if (request.getDocIds() != null && !request.getDocIds().contains(doc.getDocId())) return false;
         if (request.getTitleKeyword() != null && !doc.getTitle().contains(request.getTitleKeyword())) return false;
         if (!equalOrBlank(request.getBusinessDomain(), doc.getBusinessDomain()) || !equalOrBlank(request.getSource(), doc.getSource())) return false;

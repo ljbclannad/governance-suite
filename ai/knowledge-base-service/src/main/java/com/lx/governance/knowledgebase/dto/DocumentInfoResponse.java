@@ -1,6 +1,10 @@
 package com.lx.governance.knowledgebase.dto;
 
 import lombok.Data;
+import java.util.Map;
+import org.springframework.beans.BeanUtils;
+import com.lx.governance.knowledgebase.entity.KnowledgeDocument;
+import com.lx.governance.knowledgebase.ragflow.SourceMetadata;
 
 import java.time.LocalDateTime;
 
@@ -20,6 +24,16 @@ public class DocumentInfoResponse {
 
     /** 经过字段校验的来源元数据 JSON；审核状态由治理接口维护。 */
     private String sourceMetadata;
+
+    /** 当前治理视图，与检索引用使用同一解析入口；来源快照保持不变。 */
+    private Map<String, Object> currentSourceMetadata;
+
+    public static DocumentInfoResponse from(KnowledgeDocument document) {
+        DocumentInfoResponse response = new DocumentInfoResponse();
+        BeanUtils.copyProperties(document, response);
+        response.setCurrentSourceMetadata(SourceMetadata.current(document).evidence());
+        return response;
+    }
     private String tags;
     private String businessDomain;
     private String source;

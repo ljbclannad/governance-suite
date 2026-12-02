@@ -149,7 +149,12 @@ public class MedicalMetadataNormalizer {
         return normalizeAlias(region, REGION_ALIASES);
     }
 
-    private String normalizeAlias(String value, Map<String, String> aliases) {
+    public static String canonicalPopulation(String population) {
+        String alias = normalizeAlias(population, POPULATION_ALIASES);
+        return alias != null ? alias : population == null || population.isBlank() ? null : population.trim();
+    }
+
+    private static String normalizeAlias(String value, Map<String, String> aliases) {
         if (value == null || value.isBlank()) {
             return null;
         }

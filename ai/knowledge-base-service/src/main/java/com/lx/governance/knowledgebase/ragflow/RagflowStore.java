@@ -76,8 +76,7 @@ public class RagflowStore {
 
     public KnowledgeDocument register(String kbId, String docId, UploadDocumentRequest request,
                                       String fileName, String type, long size, String path, String hash) {
-        request.setSourceMetadata(SourceMetadata.canonical(request.getSourceMetadata()));
-        request.setTags(SourceMetadata.tags(request.getTags(), request.getSourceMetadata()));
+        SourceMetadata.normalizeUpload(request);
         return tx(() -> {
             KnowledgeBase kb = lock(kbId);
             if (!"ACTIVE".equals(kb.getStatus()) || !"READY".equals(kb.getSyncStatus()))
@@ -402,7 +401,7 @@ public class RagflowStore {
             if (!updates.containsKey(key.trim()) && !tag.isBlank()) merged.add(tag.trim());
         }
         updates.forEach((key, value) -> merged.add(key + ":" + value));
-        return String.join(",", merged);
+        return SourceMetadata.validateTags(String.join(",", merged));
     }
 
     private static void validateDate(String value) {

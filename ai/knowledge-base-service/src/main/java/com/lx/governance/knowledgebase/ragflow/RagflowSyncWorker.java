@@ -80,9 +80,10 @@ public class RagflowSyncWorker {
         if (!store.current(job)) { store.discard(job); return; }
         if (LocalDateTime.now().isAfter(job.getCreatedAt().plus(properties.getParseTimeout())))
             throw new RagflowException("PARSE_DEADLINE_EXCEEDED", false);
-        if ("UPLOADED".equals(job.getPhase()) && !SourceMetadata.parse(doc.getSourceMetadata()).isEmpty()) {
+        SourceMetadata sourceSnapshot = SourceMetadata.parse(doc.getSourceMetadata());
+        if ("UPLOADED".equals(job.getPhase()) && !sourceSnapshot.isEmpty()) {
             // 固定远端文档上的幂等覆盖；超时重试不会重复上传或越过元数据失败继续发布。
-            client.updateSourceMetadata(kb.getDatasetId(), job.getRemoteId(), SourceMetadata.parse(doc.getSourceMetadata()));
+            client.updateSourceMetadata(kb.getDatasetId(), job.getRemoteId(), sourceSnapshot.toMap());
         }
         JsonNode remote = client.document(kb.getDatasetId(), job.getRemoteId());
         String run = remote.path("ingestion_status").asText();
