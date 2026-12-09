@@ -77,14 +77,17 @@ public class PatientTaskController {
     public SseEmitter analyzeStream(
             @Valid @RequestBody DoctorAssistantTaskRequest request,
             @RequestHeader(value = "X-Follow-Up-Token", defaultValue = "") String token) {
+        // 步骤 1：校验服务间调用 Token（仅允许 ai-chat-service 调用）
         auth.require(token);
         log.info("收到患者来源任务流式分析请求 - taskType: {}, conversationId: {}, correlationId: {}",
                 request.getTaskType(), request.getConversationId(), request.getCorrelationId());
         SseEmitter emitter = new SseEmitter(120000L);
+        // 步骤 2：检查该患者是否已分配责任医生，未分配则返回 SKIPPED 兜底结果后结束 SSE
         if (!bindDoctor(request)) {
             emitFallbackAndComplete(emitter, unassigned(request));
             return emitter;
         }
+        // 步骤 3：申请并发与限流许可；超限时按 constraints 决定回退直聊兜底或抛异常拒绝
         AgentAccessGuard.AccessPermit permit;
         try {
             permit = accessGuard.acquirePatientTask(request.getCustomerId());
@@ -94,6 +97,7 @@ public class PatientTaskController {
             if (fb != null) { emitFallbackAndComplete(emitter, fb); return emitter; }
             throw e;
         }
+        // 步骤 4：提交至患者任务流式线程池异步执行，结束/异常时释放许可，线程池满时按兜底策略处理
         try {
             CompletableFuture.runAsync(() -> {
                 try {

@@ -91,6 +91,7 @@ public class HttpDoctorAssistantAgentGateway implements DoctorAssistantAgentGate
         try {
             var pending = httpClient.sendAsync(httpReq, HttpResponse.BodyHandlers.ofInputStream());
             var active = new AtomicReference<InputStream>();
+            // 客户端取消订阅或超时时联动关闭下游 HTTP 响应流，避免后台线程泄漏
             sink.onCancel(() -> {
                 pending.cancel(true);
                 if (active.get() != null) try { active.get().close(); } catch (IOException ex) { log.debug("取消流式读取时连接已关闭", ex); }
@@ -103,6 +104,7 @@ public class HttpDoctorAssistantAgentGateway implements DoctorAssistantAgentGate
                 if (response.statusCode() != 200) throw new IOException("医生助手流式服务响应异常");
                 String line, eventName = null;
                 StringBuilder buf = new StringBuilder();
+                // 逐行解析下游 SSE 帧：遇到空行即触发单帧分发，收到 TASK_RESULT 终态后结束下游读取
                 while (!sink.isCancelled() && (line = reader.readLine()) != null) {
                     if (line.isBlank()) {
                         if (emitRemoteEvent(req, eventName, buf, sink)) { sink.complete(); return; }
@@ -110,6 +112,7 @@ public class HttpDoctorAssistantAgentGateway implements DoctorAssistantAgentGate
                     } else if (line.startsWith("event:")) eventName = line.substring(6).trim();
                     else if (line.startsWith("data:")) { if (!buf.isEmpty()) buf.append('\n'); buf.append(line.substring(5).trim()); }
                 }
+                // 流在没有 TASK_RESULT 终态时提前断开视作异常，触发上游降级判定
                 if (!sink.isCancelled()) {
                     if (!emitRemoteEvent(req, eventName, buf, sink)) throw new IOException("医生助手未返回最终结果");
                     sink.complete();
@@ -132,6 +135,7 @@ public class HttpDoctorAssistantAgentGateway implements DoctorAssistantAgentGate
     }
 
     private List<StreamEvent> mapRemoteEvent(DoctorAssistantTaskRequest req, String remoteType, JsonNode data) {
+        // 仅向患者透传有限进度节点与最终患者安全回复，屏蔽医生侧中间推理工具细节
         return switch (remoteType) {
             case "SUBAGENT_STARTED" -> List.of(StreamEvent.status("agent", "正在分析你的问题", null));
             case "FINAL_ANSWER" -> List.of(StreamEvent.status("agent", "正在整理回复", null));
@@ -144,12 +148,14 @@ public class HttpDoctorAssistantAgentGateway implements DoctorAssistantAgentGate
         List<StreamEvent> events = new ArrayList<>();
         DoctorAssistantTaskResponse res = objectMapper.convertValue(dataNode, DoctorAssistantTaskResponse.class);
         StreamEvent ev = StreamEvent.status("result", "分析已结束", null);
+        // 挂载完整任务响应用于上游 Runtime 校验及评测采集，不直接作为正文推给患者
         ev.setEvaluationTaskResponse(res);
         events.add(ev);
         if (res.getPatientVisibleEvidence() != null && !res.getPatientVisibleEvidence().isEmpty()) {
             events.add(StreamEvent.status("evidence", "已附带患者可见证据卡片",
                     Map.of("items", res.getPatientVisibleEvidence(), "count", res.getPatientVisibleEvidence().size())));
         }
+        // 存在患者安全回复时输出 CONTENT + DONE；否则推送 ERROR 帧结束
         if (res.getPatientSafeReply() != null && !res.getPatientSafeReply().isBlank()) {
             events.add(StreamEvent.content(res.getPatientSafeReply()));
             events.add(StreamEvent.done(req.getConversationId(), null));

@@ -80,6 +80,7 @@ public class PatientTaskAgentService {
 
     public DoctorAssistantTaskResponse analyzeStream(DoctorAssistantTaskRequest request, Consumer<AgentStreamEvent> eventSink) {
         DoctorAssistantTaskResponse response = analyzeInternal(request, eventSink);
+        // ReAct 过程事件与模板兜底完成后，最后追加一帧 TASK_RESULT 供上游网关解析为患者侧输出
         if (eventSink != null && response != null) {
             eventSink.accept(AgentStreamEvent.builder().sessionId(response.getAgentSessionId()).step(0)
                     .type(AgentStreamEventType.TASK_RESULT).data(response).timestamp(LocalDateTime.now()).build());
@@ -98,23 +99,27 @@ public class PatientTaskAgentService {
     }
 
     private DoctorAssistantTaskResponse analyzeInternal(DoctorAssistantTaskRequest request, Consumer<AgentStreamEvent> sink) {
+        // 校验 1：任务类型缺失或为 NONE 时直接跳过，不进入 Agent 推理
         if (request == null || request.getTaskType() == null || request.getTaskType() == TaskType.NONE) {
             return DoctorAssistantTaskResponse.builder().status(DoctorAssistantTaskStatus.SKIPPED)
                     .taskType(TaskType.NONE).errorMessage("未提供可执行的患者来源任务类型").build();
         }
         AgentExecutionCommand cmd = request.toExecutionCommand();
+        // 校验 2：ReAct 引擎不可用时按配置走模板兜底或直接返回 ERROR
         if (agentEngine == null) {
             log.warn("患者来源任务分析未接入真实 Agent，引擎为空，回退模板分析 - taskType: {}, conversationId: {}, correlationId: {}",
                     cmd.getTaskType(), cmd.getConversationId(), cmd.getCorrelationId());
             return fallbackOrFailure(request, cmd, null, "AGENT_NOT_AVAILABLE", "真实 Agent 未启用，且当前关闭模板兜底");
         }
         try {
+            // 通过真实 ReAct 流式引擎执行多步推理与工具调用，实时把过程事件透传给 sink
             AgentResult res = agentEngine.executeStream(cmd, ev -> { if (sink != null && ev != null) sink.accept(ev); });
             if (res == null) {
                 log.warn("真实 Agent 返回为空，回退模板分析 - taskType: {}, conversationId: {}, correlationId: {}",
                         cmd.getTaskType(), cmd.getConversationId(), cmd.getCorrelationId());
                 return fallbackOrFailure(request, cmd, null, "AGENT_RESULT_NULL", "真实 Agent 返回为空，且当前关闭模板兜底");
             }
+            // Agent 遇到 ERROR 或达到 MAX_STEPS 未稳定收敛时触发模板兜底，确保患者侧有安全边界结果
             if (res.getStatus() == ResultStatus.ERROR || res.getStatus() == ResultStatus.MAX_STEPS) {
                 log.warn("真实 Agent 未稳定收敛，回退模板分析 - status: {}, conversationId: {}, correlationId: {}",
                         res.getStatus(), cmd.getConversationId(), cmd.getCorrelationId());

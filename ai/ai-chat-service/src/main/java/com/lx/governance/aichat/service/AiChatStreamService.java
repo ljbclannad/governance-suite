@@ -53,9 +53,11 @@ public class AiChatStreamService {
     private void capture(Runnable a) { ChatTurnPolicy.captureSafely(evaluationCollector, a, log, "流式评测采集失败，继续返回业务事件"); }
 
     public Flux<StreamEvent> handleChatStreamRequest(ChatRequest request) {
+        // 统一初始化本轮消息序号，保证同一会话多轮持久化排序一致
         ChatTurnOrder.begin(request);
         return Flux.defer(() -> {
             ChatTurnPolicy.ensureConversationId(request);
+            // 高风险随访只做并发去重（不回放旧状态），普通对话走带缓存回放的流式幂等控制
             return highRiskFollowUp.handles(request.getMessage())
                     ? idempotencyService.executeStreamInFlight(request, () -> executeChatStreamRequest(request))
                     : idempotencyService.executeStreamOrReplay(request, () -> executeChatStreamRequest(request));
@@ -64,6 +66,7 @@ public class AiChatStreamService {
 
     private Flux<StreamEvent> executeChatStreamRequest(ChatRequest request) {
         return Flux.defer(() -> {
+            // 浅拷贝请求隔离后续上下文与幂等字段变更（排除内部评测上下文避免循环引用）
             ChatRequest copy = new ChatRequest();
             BeanUtils.copyProperties(request, copy, "evaluationCaptureContext");
             capture(() -> evaluationCollector.begin(copy));
@@ -79,6 +82,7 @@ public class AiChatStreamService {
 
     private Flux<StreamEvent> handleChatStreamRequestInternal(ChatRequest request) {
         metrics.recordChatRequest();
+        // 快速路径 1：命中高风险随访信号或医生进度追问，绕过常规路由与 LLM 直接返回状态
         if (highRiskFollowUp.handles(request.getMessage())) {
             String sid = highRiskFollowUp.conversationId(request);
             return trackSimpleStream(Flux.concat(Flux.just(StreamEvent.start(sid)),
@@ -89,6 +93,7 @@ public class AiChatStreamService {
         String sid = ChatTurnPolicy.ensureConversationId(request);
         String cid = visitorIdentityService.ensureCustomerId(request);
         if (request.getCustomerId() == null || request.getCustomerId().isBlank()) request.setCustomerId(cid);
+        // 快速路径 2：熔断开启或同会话缓存命中时直接短路返回，不再触发下游模型调用
         ChatResponse early = policy.earlyResponse(request);
         if (early != null) return trackSimpleStream(patientReply(sid, early.getMessage(), early.getPatientVisibleEvidence()), request);
 
@@ -97,12 +102,14 @@ public class AiChatStreamService {
         log.info("开始处理流式聊天请求 - customerId: {}, conversationId: {}, correlationId: {}", cid, sid, corrId);
         StreamResponseAccumulator acc = new StreamResponseAccumulator();
         return processStreamRequest(request, sid, corrId)
+                // 仅在首次收到带用量统计的 DONE 帧时扣除额度，防止重订阅或异常流重复扣减
                 .concatMap(ev -> (ev.getType() != StreamEvent.EventType.DONE || ev.getTokenUsage() == null || acc.isCompleted())
                         ? Mono.just(ev) : Mono.fromRunnable(() -> consumeQuota(request, sid, ev.getTokenUsage(), corrId))
                                 .thenReturn(ev).subscribeOn(Schedulers.boundedElastic()))
                 .doOnNext(ev -> {
                     acc.accumulate(ev);
                     capture(() -> evaluationCollector.event(request, ev));
+                    // 正常流结束时增量更新 Redis 会话上下文，供下一轮意图与指代消解使用
                     if (ev.getType() == StreamEvent.EventType.DONE) {
                         try {
                             sessionContextService.updateContext(sid, request.getMessage(), acc.getFullContent(),
@@ -111,12 +118,14 @@ public class AiChatStreamService {
                     }
                 })
                 .doFinally(sig -> {
+                    // 按流终止信号判定终态（客户端取消 / 管道异常 / 未收到 DONE 的不完整流）
                     if (sig == SignalType.CANCEL) acc.markInterrupted("client_cancelled");
                     else if (sig == SignalType.ON_ERROR) acc.markFailed("stream_pipeline_error");
                     if (sig == SignalType.ON_COMPLETE && !acc.isCompleted() && !acc.hasError()) acc.markFailed("stream_incomplete");
                     capture(() -> evaluationCollector.completeStream(request, acc, sig.name()));
                     log.info("流式聊天请求处理完成 - customerId: {}, correlationId: {}, state: {}, reason: {}, 耗时: {}ms",
                             request.getCustomerId(), corrId, acc.getCompletionState(), acc.getTerminalReason(), System.currentTimeMillis() - start);
+                    // 仅完整成功且无错误的流式回复才异步落库并触发长期记忆抽取
                     if (acc.isCompleted() && !acc.hasError()) saveHistory(request, acc, corrId);
                 })
                 .onErrorResume(ex -> {
@@ -155,22 +164,27 @@ public class AiChatStreamService {
 
     private Flux<StreamEvent> processStreamRequest(ChatRequest request, String sid, String corrId) {
         return Mono.fromCallable(() -> {
+            // 阶段 1：前置配额预检，并构建/拉取本轮会话上下文（含意图分析与对话阶段识别）
             quotaService.checkQuota(request.getCustomerId(), 4000);
             SessionContext ctx = sessionContextService.getOrCreateContext(sid, request.getCustomerId(),
                     request.getGroupId(), request.getMessage(), request.getRequestId(), request.getMessageTimestamp());
             log.info("会话上下文已准备 - sessionId: {}, intent: {}, phase: {}, correlationId: {}", sid, ctx.getUserIntent(), ctx.getConversationPhase(), corrId);
             return ctx;
         }).flatMapMany(ctx -> {
+            // 阶段 2：任务触发路由判定（直聊 / 知识问答 / 升级医生助手）并记录审计指标
             TaskTriggerDecision trigger = policy.trigger(request, ctx);
             sessionContextService.recordTaskTriggerDecision(sid, trigger, request.getRequestId(), request.getMessageTimestamp());
             capture(() -> evaluationCollector.context(request, ctx, trigger));
             metrics.recordTaskTriggerDecision(trigger);
+            // 阶段 3：按访客身份与意图决定是否拉取画像；若满足画像补全追问条件则直接输出追问结束本轮
             boolean visitor = visitorIdentityService.isVisitor(request.getCustomerId()), loadProf = policy.loadProfile(visitor, ctx);
             UserProfileDTO profile = loadProf ? fetchProfile(request.getCustomerId()) : new UserProfileDTO();
             String question = loadProf ? policy.profileQuestion(request, ctx, profile, trigger) : null;
             if (question != null) return patientReply(sid, question, null);
+            // 阶段 4：综合知识库问答与 Agent 放行门禁得出最终执行计划，仅在直聊/降级/Agent 路径按需检索记忆
             var plan = policy.decide(request, ctx, trigger, visitor);
             var memories = plan.needsMemories() ? loadMemories(request, ctx, profile, corrId) : LayeredMemories.builder().build();
+            // 阶段 5：分发至对应输出流（知识库非流式包装、待复核短路提示、错误帧、LLM 直聊流、医生助手 Agent 流）
             return switch (plan.route()) {
                 case KNOWLEDGE -> patientReply(sid, plan.answer().answer(), plan.answer().patientVisibleEvidence()).map(ev -> {
                     var u = plan.answer().tokenUsage();
@@ -198,10 +212,12 @@ public class AiChatStreamService {
     private Flux<StreamEvent> invokeAgentStream(ChatRequest req, SessionContext ctx, String sid,
             String corrId, TaskTriggerDecision trigger, UserProfileDTO profile, LayeredMemories memories) {
         var agentReq = doctorAssistantTaskRequestFactory.buildPatientDialogRequest(req, ctx, profile, memories, trigger, corrId);
+        // 先向下游推 START 与 agent 状态帧，再订阅医生助手 SSE 流并校验终态结果
         return Flux.concat(Flux.just(StreamEvent.start(sid)), Flux.just(StreamEvent.status("agent", "正在请医生助手分析你的问题", null)),
                 Flux.defer(() -> doctorAssistantAgentGateway.analyzePatientTaskStream(agentReq)).doOnNext(ev -> {
                     var result = ev.getEvaluationTaskResponse();
                     if (result != null) {
+                        // 若医生助手返回非可用状态（跳过/失败等），抛出异常触发下文统一降级判定
                         if (agentConversationRouteRuntime.evaluateAgentResponse(result).target() != PlatformRouteTarget.AGENT) {
                             throw new IllegalStateException("医生助手未返回可用结果");
                         }
@@ -209,6 +225,7 @@ public class AiChatStreamService {
                     }
                 }).onErrorResume(ex -> agentConversationRouteRuntime.fallbackDecision("agent_exception").target() == PlatformRouteTarget.TERMINAL_ERROR
                         ? Flux.just(StreamEvent.error(ChatTurnPolicy.FAILURE_REPLY, 3002))
+                        // 降级直聊前过滤掉重复的 START 帧，保持整条患者 SSE 只有一个 START 开头
                         : deepSeekClient.chatStream(req, profile, ctx, memories).filter(e -> e.getType() != StreamEvent.EventType.START)));
     }
 

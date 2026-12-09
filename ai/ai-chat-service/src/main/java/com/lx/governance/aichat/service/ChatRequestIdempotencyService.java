@@ -40,7 +40,9 @@ public class ChatRequestIdempotencyService {
     private Flux<StreamEvent> executeStream(ChatRequest req, Supplier<Flux<StreamEvent>> supplier, boolean replay) {
         return Flux.defer(() -> {
             String rid = normalizeRequestId(req);
+            // 未携带 requestId 时不做跨请求去重，直接创建新流
             if (rid == null) return supplier.get();
+            // 隔离普通对话流（stream:）与高风险随访流（follow-up:）的幂等键，并复用在途共享流
             String key = (replay ? "stream:" : "follow-up:") + key(req.getConversationId(), rid);
             return streamResponses.computeIfAbsent(key, ignored -> createSharedStream(key, supplier, replay));
         }).subscribeOn(Schedulers.boundedElastic());
@@ -50,10 +52,12 @@ public class ChatRequestIdempotencyService {
         AtomicReference<Flux<StreamEvent>> shared = new AtomicReference<>();
         Flux<StreamEvent> source = Flux.defer(() -> {
             List<StreamEvent> events = new ArrayList<>();
+            // 开启 replay 时先查 Redis 已完成帧序列，未命中再执行实际流式生成并缓存成功结果
             return (replay ? readStreamCache(key) : Flux.<StreamEvent>empty()).switchIfEmpty(Flux.defer(supplier)).doOnNext(events::add)
                     .doOnComplete(() -> {
                         boolean ok = events.stream().anyMatch(e -> e.getType() == StreamEvent.EventType.DONE)
                                 && events.stream().noneMatch(e -> e.getType() == StreamEvent.EventType.ERROR);
+                        // 仅当收到 DONE 且全过程无 ERROR 时写入缓存并延迟清理；失败/未完成立即移除以允许同 requestId 重试
                         if (replay && ok) {
                             try { redisTemplate.opsForValue().set(key, objectMapper.writeValueAsString(events), Duration.ofMinutes(responseTtlMinutes)); }
                             catch (Exception ex) { log.warn("写入流式请求缓存失败，保留本地回放", ex); }
@@ -62,6 +66,7 @@ public class ChatRequestIdempotencyService {
                     })
                     .doOnError(ex -> streamResponses.remove(key, shared.get()));
         });
+        // 通过 .cache() 让相同 requestId 的并发订阅者共享同一次上游执行与事件序列
         shared.set(source.cache());
         return shared.get();
     }

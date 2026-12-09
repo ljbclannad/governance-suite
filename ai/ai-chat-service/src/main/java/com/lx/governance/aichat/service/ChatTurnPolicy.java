@@ -54,12 +54,14 @@ public class ChatTurnPolicy {
     }
 
     ChatResponse earlyResponse(ChatRequest request) {
+        // 全链路熔断时直接返回熔断兜底应答；否则仅在同一会话命中缓存时短路
         if (degradation.getCurrentLevel() == DegradationLevel.CIRCUIT_BREAK) return strategy.getCircuitBreakResponse(request.getConversationId());
         ChatResponse cached = strategy.getCachedResponse(request.getCustomerId(), request.getMessage());
         return cached != null && request.getConversationId().equals(cached.getConversationId()) ? cached : null;
     }
 
     boolean loadProfile(boolean visitor, SessionContext context) {
+        // 访客无个人档案，未知意图、纯寒暄或纯医学事实查询跳过画像拉取以降低延迟
         String intent = context.getUserIntent() == null ? "" : context.getUserIntent().trim();
         return !visitor && !SessionContext.UNKNOWN_INTENT.equalsIgnoreCase(intent)
                 && !"casual_chat".equalsIgnoreCase(intent) && !"fact_query".equalsIgnoreCase(intent);
@@ -68,12 +70,14 @@ public class ChatTurnPolicy {
     int memoryCount(boolean visitor) { return !visitor && degradation.isFeatureEnabled("memory") ? strategy.getMemoryRetrievalCount() : 0; }
 
     String profileQuestion(ChatRequest request, SessionContext context, UserProfileDTO profile, TaskTriggerDecision trigger) {
+        // 已有升级任务、命中知识库、高风险信号、未知意图或功能关闭时不打断主流程做画像追问
         if (profile == null || SessionContext.UNKNOWN_INTENT.equalsIgnoreCase(context.getUserIntent())
                 || !completion.isEnabled() || trigger.shouldUpgradeToAgent() || knowledge.shouldUseKnowledgeQa(trigger)
                 || TaskTriggerRouter.hasHighRiskMedicalSignal(request.getMessage())) return null;
         DiagnosisResult result = diagnosis.diagnoseProfile(profile, context, request.getMessage());
         String conv = context.getConversationId();
         if (!result.isNeedsCompletion()) { followUp.markCompleted(conv); return null; }
+        // 达到追问轮次/超时上限则停止追问，放行继续走主回答
         if (followUp.shouldStopFollowUp(conv)) return null;
         var prompts = diagnosis.generateFollowUpQuestions(result, completion.getFollowUp().getMaxQuestionsPerRound());
         followUp.recordFollowUp(conv, prompts, result.getMissingFields().stream().map(DiagnosisResult.MissingField::getFieldPath).toList());
@@ -82,6 +86,7 @@ public class ChatTurnPolicy {
     }
 
     Plan decide(ChatRequest request, SessionContext context, TaskTriggerDecision trigger, boolean visitor) {
+        // 判定 1：若命中医护知识问答路径，优先走知识库；仅当知识库明确要求升级且非匿名阻断时转风险分级 Agent
         if (knowledge.shouldUseKnowledgeQa(trigger)) {
             var answer = knowledge.answer(request.getMessage(), context);
             if (!answer.escalateToAgent()) return new Plan(Route.KNOWLEDGE, trigger, answer, null);
@@ -89,7 +94,9 @@ public class ChatTurnPolicy {
                     .taskType(TaskType.RISK_STRATIFICATION_AND_ESCALATION)
                     .reasons(List.of(TaskTriggerReason.MEDICAL_SENSITIVE_FACT_QUERY)).summary(answer.escalationReason()).build();
         }
+        // 判定 2：访客或未触发 Agent 升级的场景一律走直聊（不放行给医生助手）
         if (visitor || trigger == null || !trigger.shouldUpgradeToAgent()) return new Plan(Route.DIRECT, trigger, null, null);
+        // 判定 3：过 Agent 运行时门禁，区分“已有待复核任务短路 / 允许调用 Agent / 不可调用时降级直聊或报错”
         var decision = runtime.evaluateInvocation(request, context, trigger);
         if (decision.target() == PlatformRouteTarget.PENDING_REVIEW_SHORT_CIRCUIT) return new Plan(Route.PENDING, trigger, null, decision.reason());
         if (decision.invokeAgent()) return new Plan(Route.AGENT, trigger, null, decision.reason());

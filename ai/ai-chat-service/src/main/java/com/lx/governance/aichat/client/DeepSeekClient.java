@@ -100,6 +100,7 @@ public class DeepSeekClient {
 
     private Flux<StreamEvent> chatStream(ChatRequest req, Supplier<String> sysPrompt) {
         long start = System.currentTimeMillis();
+        // 延迟构建提示词并在订阅阶段捕获预算超限或上游异常，统一转为 SSE ERROR 事件而非中断 HTTP 流
         return Flux.defer(() -> {
             try {
                 log.info("Calling DeepSeek API (streaming) for customer: {}, conversationId: {}", req.getCustomerId(), req.getConversationId());
@@ -138,10 +139,12 @@ public class DeepSeekClient {
 
     private Flux<StreamEvent> streamReply(ChatRequest req, String sysPrompt, long start) {
         String convId = req.getConversationId();
+        // 使用 Markdown 流式规范器暂存跨分片语法标记，避免前端渲染半截加粗、链接或代码块
         var normalizer = new MarkdownStreamNormalizer();
         var finalUsage = new AtomicReference<StreamEvent.TokenUsage>();
         return streamingChatModel.stream(buildPrompt(req, sysPrompt, true)).timeout(streamReadTimeout)
                 .<StreamEvent>handle((res, sink) -> {
+                    // 捕获末包携带的 Token 用量并过滤全零占位包，用于最终 DONE 帧和配额扣减
                     var u = res.getMetadata() == null ? null : toStreamTokenUsage(res.getMetadata().getUsage());
                     if (u != null) finalUsage.set(u);
                     if (res.getResult() != null) {
@@ -150,6 +153,7 @@ public class DeepSeekClient {
                     }
                 })
                 .concatWith(Flux.defer(() -> {
+                    // 模型流结束后冲刷缓冲区并自动闭合未完结 Markdown 语法，最后发送 DONE 收尾
                     String content = normalizer.finish();
                     StreamEvent.TokenUsage u = finalUsage.get();
                     if (u == null) log.warn("DeepSeek 流式响应未返回有效 Token 用量 - conversationId: {}", convId);

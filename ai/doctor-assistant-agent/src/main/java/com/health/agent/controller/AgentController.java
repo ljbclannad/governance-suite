@@ -74,6 +74,7 @@ public class AgentController {
     }
 
     private SseEmitter startStream(String doctorId, Consumer<Consumer<AgentStreamEvent>> runner) {
+        // 先申请医生侧 SSE 连接与限流许可，并在完成/超时/出错时确保释放许可与取消异步任务
         AgentAccessGuard.AccessPermit permit = accessGuard.acquire(doctorId, true);
         AtomicReference<CompletableFuture<?>> futureRef = new AtomicReference<>();
         SseEmitter emitter = new SseEmitter(sseTimeoutMillis);
@@ -81,6 +82,7 @@ public class AgentController {
         emitter.onTimeout(() -> { cleanupStream(permit, futureRef, true); emitter.complete(); });
         emitter.onError(e -> cleanupStream(permit, futureRef, true));
         try {
+            // 异步执行引擎流式逻辑并将每帧 AgentStreamEvent 转为同名小写 SSE 事件发送
             futureRef.set(CompletableFuture.runAsync(() -> {
                 try {
                     runner.accept(ev -> sendEvent(emitter, ev.getType().name().toLowerCase(), ev));
@@ -91,6 +93,7 @@ public class AgentController {
                 }
             }, streamExecutor));
         } catch (RejectedExecutionException e) {
+            // 线程池提交被拒绝时立即归还许可，避免泄漏信号量配额
             permit.release();
             throw new AgentException("AGENT_STREAM_EXECUTOR_REJECTED: 当前 Agent 流式执行线程池已饱和", e);
         }

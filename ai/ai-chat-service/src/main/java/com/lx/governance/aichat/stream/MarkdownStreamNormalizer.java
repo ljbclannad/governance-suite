@@ -9,11 +9,13 @@ public class MarkdownStreamNormalizer {
         ParseState st = analyze(pending, false);
         int pos = st.lastSafePos();
         if (pos <= 0) {
+            // 尚未退出未闭合状态：仅当处于加粗内且已遇到句末/换行边界时主动补全 ** 先行吐出，其余继续缓冲
             if (!st.inBold() || st.boldAutoClosePos() <= 0) return "";
             String out = pending.substring(0, st.boldAutoClosePos()) + "**";
             pending.delete(0, st.boldAutoClosePos());
             return out;
         }
+        // 仅向下游吐出最后一个完整语法闭合点之前的文本，将末尾残余符号留在 pending 中
         String out = pending.substring(0, pos);
         pending.delete(0, pos);
         return out;
@@ -21,6 +23,7 @@ public class MarkdownStreamNormalizer {
 
     public String finish() {
         if (pending.isEmpty()) return "";
+        // 流结束时按由外到内的嵌套顺序强行闭合仍未收尾的 Markdown 标记，保证最终文档结构合法
         ParseState st = analyze(pending, true);
         StringBuilder out = new StringBuilder(pending);
         if (st.inCodeFence()) out.append("\n```");

@@ -26,6 +26,7 @@ public class AiChatStreamController {
 
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<StreamEvent> chatStream(@RequestBody @Valid ChatRequest request, HttpServletRequest caller) {
+        // 先校验调用方身份（已登录患者或匿名访客会话）并核验会话归属，再进入响应式流式管道
         access.bind(request, caller);
         log.info("收到聊天请求 - groupId: {}", request.getGroupId());
         return streamService.handleChatStreamRequest(request)

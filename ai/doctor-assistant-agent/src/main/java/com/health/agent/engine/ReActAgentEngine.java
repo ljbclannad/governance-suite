@@ -100,8 +100,10 @@ public class ReActAgentEngine {
         List<Step> history = new ArrayList<>();
         List<Message> messages = new ArrayList<>();
         AgentContext ctx = AgentContext.initialize(cid, did, goal);
+        // 流式/任务模式先预加载上游会话、画像、记忆与风险触发槽位，减少首轮无效工具往返
         if (stream) preloadContext(ctx, cmd);
         recordInitialStrategySnapshot(sid, ctx, stream ? cmd : null);
+        // 执行前目标安全拦截：命中紧急危机或处方调药请求时直接阻断并发出 FINAL_ANSWER + DONE
         SafetyAssessment goalAssessment = medicalSafetyService.assessGoal(goal);
         if (goalAssessment.isBlocked()) {
             ctx.addEvidence("goal_assessment", "SAFETY_RULE", goalAssessment.message(), Map.of("goal", goal));
@@ -115,6 +117,7 @@ public class ReActAgentEngine {
             agentAuditService.recordSessionResult(sid, cid, did, goal, res, 0, dur);
             return res;
         }
+        // 流式模式在进入循环前先行选定首轮子代理，同步推送 SUBAGENT_STARTED
         if (stream) selectSubAgent(sid, goal, ctx);
         messages.add(Message.user(stream ? promptBuilder.buildUserPrompt(cmd) : promptBuilder.buildUserPrompt(goal, cid)));
         return runLoop(sid, goal, cid, did, history, messages, 0, startTime, sink, ctx).getResult();
@@ -183,6 +186,7 @@ public class ReActAgentEngine {
         @Override
         protected LoopStepDecision<ReActLoopState, AgentResult> executeStep(LoopContext<ReActLoopState> exec, int step, int stepNum) {
             ReActLoopState s = exec.getState();
+            // 1. 按当前状态与缺失证据选择/切换子代理，并按可见性裁剪上下文后渲染本步系统提示词
             AgentSubAgent subAgent = selectSubAgent(exec.getRunId(), exec.getGoal(), s.getContext());
             switchSubAgent(exec.getRunId(), stepNum, s.getContext(), subAgent, s.getEventSink());
             AgentContext visibleCtx = projectContextForSubAgent(s.getContext(), subAgent);
@@ -193,6 +197,7 @@ public class ReActAgentEngine {
                         .scene(rendered.getDescriptor().getScene() != null ? rendered.getDescriptor().getScene() : ReActPromptBuilder.DOCTOR_SCENE)
                         .taskType(resolveTaskType(visibleCtx, null)).promptVersion(rendered.getDescriptor().getVersion()).build());
             }
+            // 2. 流式请求模型（实时输出 THINKING_DELTA），全部接收后再校验 v1 JSON 协议，防止执行半截增量
             ParsedThought parsed = requestThoughtResult(rendered.getContent(), ReActPromptHistory.forModel(s.getMessages()),
                     step, s.getCustomerId(), exec.getRunId(), s.getEventSink(), stepNum, visibleCtx);
             log.info("Agent响应: {}", parsed.responseText());
@@ -200,6 +205,7 @@ public class ReActAgentEngine {
             s.getHistory().add(Step.thought(thought.getThinking()));
             s.getMessages().add(Message.assistant(parsed.responseText()));
             emit(s.getEventSink(), exec.getRunId(), stepNum, AgentStreamEventType.THOUGHT, thought.getThinking());
+            // 判定 1：模型声明 finished=true，过最终答案安全校验后终止循环并推 FINAL_ANSWER + DONE
             if (thought.isFinished()) return LoopStepDecision.terminate(finalizeSuccess(exec, stepNum, thought.getStructuredFinalAnswer()));
 
             ActionDecision action = thought.getAction();
@@ -208,6 +214,7 @@ public class ReActAgentEngine {
                     Map.of("toolName", action.getToolName(), "input", action.getInput(), "reason", action.getReason()));
             log.info("Agent执行行动: tool={}, input={}", action.getToolName(), JSON.toJSONString(action.getInput()));
 
+            // 判定 2：高风险动作缺少基础证据时由安全守卫合成拦截 Observation，逼迫模型先补采集工具
             SafetyAssessment assess = medicalSafetyService.assessAction(action, s.getHistory());
             if (assess.isBlocked()) {
                 applySyntheticObservation(exec, stepNum, action, assess.message(), "SAFETY_RULE");
@@ -216,6 +223,7 @@ public class ReActAgentEngine {
                 sessionService.updateSession(exec.getRunId(), s.getHistory(), s.getMessages(), s.getContext(), stepNum);
                 return LoopStepDecision.continueLoop();
             }
+            // 判定 3：防死循环守卫——重复调用同一无新信息工具时返回合成提示，继续下一步收敛
             if (isRepeatedAction(s.getContext(), s.getHistory(), action)) {
                 applySyntheticObservation(exec, stepNum, action,
                         "检测到重复工具调用：该工具刚刚已用相同输入执行且未引入新信息，请改用其他工具补充证据，或基于现有证据直接收敛。",
@@ -224,10 +232,12 @@ public class ReActAgentEngine {
                 sessionService.updateSession(exec.getRunId(), s.getHistory(), s.getMessages(), s.getContext(), stepNum);
                 return LoopStepDecision.continueLoop();
             }
+            // 判定 4：执行真实工具；若命中 HIGH 风险工具审批门禁则暂停会话，推 PENDING_APPROVAL + DONE 等待医生审批
             ActionResult actionResult = actionExecutor.execute(action, s.getCustomerId(), s.getDoctorId(), exec.getRunId(), accessCtx);
             recordToolExecution(exec.getRunId(), action.getToolName());
             if (actionResult.isNeedsApproval()) return LoopStepDecision.terminate(finalizePendingApproval(exec, stepNum, action, actionResult));
 
+            // 3. 普通工具成功：把结果写入上下文槽位并推送 CONTEXT_UPDATED 与 OBSERVATION，进入下一推理步
             String obs = contextMutationService.formatObservation(actionResult);
             s.getHistory().add(Step.observation(obs));
             s.getMessages().add(Message.user(ReActPromptHistory.OBSERVATION_PREFIX + obs));
@@ -309,6 +319,7 @@ public class ReActAgentEngine {
             AgentStreamEventType evType, Object evData, AgentOutcomeLabel label, String errCode, String errMsg,
             LoopTerminationReason reason, RunStatus status, String outcomeError) {
         ReActLoopState s = exec.getState();
+        // 统一按“结果事件 -> 收尾活跃子代理（SUBAGENT_FINISHED）-> DONE -> 审计与归因记录”顺序收敛
         emit(s.getEventSink(), exec.getRunId(), step, evType, evData);
         Object curSub = slotVal(s.getContext(), "current_sub_agent");
         if (curSub != null) {
@@ -355,6 +366,7 @@ public class ReActAgentEngine {
         String prompt = ctx == null ? sysPrompt : sysPrompt + "\n## Current Structured Context\n%s\n".formatted(ctxSection);
         List<Message> reqMsgs = msgs;
         for (int attempt = 0; ; attempt++) {
+            // 流式模式透传模型思考增量；协议解析失败时附带错误提示纠偏重试（最多 protocolRepairAttempts 次）
             String text = sink == null ? deepSeekClient.chat(prompt, reqMsgs).getContent()
                     : deepSeekClient.chatStream(prompt, reqMsgs, d -> emit(sink, sid, eventStep, AgentStreamEventType.THINKING_DELTA, d)).getContent();
             try { return new ParsedThought(text, responseParser.parse(text)); }
