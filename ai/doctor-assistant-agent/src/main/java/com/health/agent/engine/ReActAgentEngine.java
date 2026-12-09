@@ -379,19 +379,43 @@ public class ReActAgentEngine {
         }
     }
 
+    private Object normalizePreloadField(String key, Object value) {
+        return switch (key) {
+            case "session_context", "profile_snapshot", "trigger_decision" -> {
+                if (value instanceof Map<?, ?>) yield value;
+                if (value instanceof String s) {
+                    String trimmed = s.trim();
+                    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+                        try { yield JSON.parseObject(trimmed); } catch (RuntimeException ignored) {}
+                    }
+                    yield Map.of("summary", s);
+                }
+                try { yield JSON.parseObject(JSON.toJSONString(value)); }
+                catch (RuntimeException ignored) { yield Map.of("summary", String.valueOf(value)); }
+            }
+            case "memory_snapshot" -> {
+                if (value instanceof MemorySnapshot) yield value;
+                if (value instanceof String s) {
+                    String trimmed = s.trim();
+                    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+                        try { yield JSON.parseObject(trimmed, MemorySnapshot.class); } catch (RuntimeException ignored) {}
+                    }
+                    yield Map.of("summary", s);
+                }
+                try { yield JSON.parseObject(JSON.toJSONString(value), MemorySnapshot.class); }
+                catch (RuntimeException ignored) { yield value; }
+            }
+            case "patient_message" -> value instanceof String s ? Map.of("content", s) : value;
+            default -> value;
+        };
+    }
+
     private void preloadContext(AgentContext ctx, AgentExecutionCommand cmd) {
         if (ctx == null || cmd == null) return;
         if (cmd.getPlatformContext() != null && cmd.getPlatformContext().getFields() != null) {
             for (PlatformContextField f : cmd.getPlatformContext().getFields()) {
                 if (f == null || f.getFieldKey() == null || f.getValue() == null) continue;
-                Object norm = switch (f.getFieldKey()) {
-                    case "session_context", "profile_snapshot", "trigger_decision" ->
-                            f.getValue() instanceof Map<?, ?> m ? m : JSON.parseObject(JSON.toJSONString(f.getValue()));
-                    case "memory_snapshot" -> f.getValue() instanceof MemorySnapshot ? f.getValue()
-                            : JSON.parseObject(JSON.toJSONString(f.getValue()), MemorySnapshot.class);
-                    case "patient_message" -> f.getValue() instanceof String s ? Map.of("content", s) : f.getValue();
-                    default -> f.getValue();
-                };
+                Object norm = normalizePreloadField(f.getFieldKey(), f.getValue());
                 PlatformContextVisibility vis = f.getVisibility() != null ? f.getVisibility() : PlatformContextVisibility.AGENT_INTERNAL;
                 ctx.putSlot(f.getFieldKey(), norm, defStr(f.getSource()), vis);
                 ctx.addEvidence(f.getFieldKey(), defStr(f.getSource()), "PlatformContext preload: " + f.getFieldKey(), norm, vis);

@@ -48,6 +48,7 @@ import com.health.agent.model.AgentStreamEvent;
 import com.health.agent.model.AgentStreamEventType;
 import com.health.agent.model.Message;
 import com.health.agent.model.PendingTask;
+import com.health.agent.model.ResultStatus;
 import com.health.agent.model.SessionStatus;
 import com.health.agent.model.Step;
 import com.health.agent.model.TaskStatus;
@@ -67,7 +68,11 @@ import com.lx.governance.agentplatform.model.AgentDefinition;
 import com.lx.governance.agentplatform.model.AgentStatus;
 import com.lx.governance.agentplatform.model.AgentType;
 import com.lx.governance.agentplatform.model.PlatformAgentHandoff;
+import com.lx.governance.agentplatform.model.PlatformContext;
+import com.lx.governance.agentplatform.model.PlatformContextChannel;
+import com.lx.governance.agentplatform.model.PlatformContextDomain;
 import com.lx.governance.agentplatform.model.PlatformContextEvidence;
+import com.lx.governance.agentplatform.model.PlatformContextField;
 import com.lx.governance.agentplatform.model.PlatformContextVisibility;
 import com.lx.governance.agentplatform.model.PlatformToolOutput;
 import com.lx.governance.agentplatform.model.ToolDescriptor;
@@ -900,5 +905,77 @@ class ReActAgentEngineStreamTest {
                 .anyMatch(data -> data.contains("重复")));
         org.mockito.Mockito.verify(actionExecutor, org.mockito.Mockito.times(1))
                 .execute(any(), anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void shouldHandleTruncatedPlatformContextStringsWithoutCrashing() {
+        AgentSession session = AgentSession.builder().id("1").build();
+        when(sessionService.createSession(anyString(), anyString(), anyString(), anyString())).thenReturn(session);
+        when(toolRegistry.listToolDescriptors(any())).thenReturn(List.of());
+
+        DeepSeekClient.DeepSeekResponse finished = new DeepSeekClient.DeepSeekResponse();
+        finished.setContent("""
+                {
+                  "protocolVersion": "v1",
+                  "thinking": "直接基于预载上下文给出总结。",
+                  "finished": true,
+                  "finalAnswer": {
+                    "summary": "已完成评估。",
+                    "keyFindings": ["上下文可正常解析"],
+                    "riskLevel": "LOW",
+                    "recommendedActions": ["继续记录体重"],
+                    "needsAttention": false,
+                    "uncertainties": [],
+                    "supportingEvidence": ["SESSION_CONTEXT"],
+                    "evidenceSources": ["AI_CHAT_SESSION_CONTEXT"],
+                    "inferences": []
+                  }
+                }
+                """);
+        doAnswer(invocation -> {
+            @SuppressWarnings("unchecked")
+            java.util.function.Consumer<String> sink = invocation.getArgument(2);
+            sink.accept(finished.getContent());
+            return finished;
+        }).when(deepSeekClient).chatStream(anyString(), anyList(), any());
+
+        PlatformContext platformCtx = PlatformContext.builder()
+                .schemaVersion("platform-context/v1")
+                .channel(PlatformContextChannel.AGENT_INPUT)
+                .contextId("ctx:conv-trunc")
+                .conversationId("conv-trunc")
+                .customerId("C001")
+                .field(PlatformContextField.builder()
+                        .fieldKey("session_context")
+                        .domain(PlatformContextDomain.CONVERSATION_CONTEXT)
+                        .visibility(PlatformContextVisibility.AGENT_INTERNAL)
+                        .source("AI_CHAT_SESSION_CONTEXT")
+                        .value("SessionContext(conversationId=conv-trunc, lastMessageAt=1796808962...")
+                        .build())
+                .field(PlatformContextField.builder()
+                        .fieldKey("memory_snapshot")
+                        .domain(PlatformContextDomain.LAYERED_MEMORIES)
+                        .visibility(PlatformContextVisibility.AGENT_INTERNAL)
+                        .source("AI_CHAT_MEMORY")
+                        .value("LayeredMemories(shortTermMemories=[...truncated...")
+                        .build())
+                .build();
+        AgentExecutionCommand cmd = AgentExecutionCommand.builder()
+                .goal("分析近两周体重趋势")
+                .customerId("C001")
+                .doctorId("D001")
+                .conversationId("conv-trunc")
+                .correlationId("corr-trunc")
+                .source(AgentTaskSource.PATIENT_DIALOG_AI_CHAT)
+                .taskType(TaskType.PATIENT_FOLLOW_UP_ANALYSIS)
+                .patientMessage("近两周体重没怎么掉")
+                .platformContext(platformCtx)
+                .sessionContext(Map.of("conversationId", "conv-trunc", "userIntent", "follow_up_trend_analysis"))
+                .build();
+
+        List<AgentStreamEvent> events = new ArrayList<>();
+        AgentResult result = assertDoesNotThrow(() -> engine.executeStream(cmd, events::add));
+        assertEquals(ResultStatus.SUCCESS, result.getStatus());
+        assertTrue(events.stream().anyMatch(e -> e.getType() == AgentStreamEventType.DONE));
     }
 }

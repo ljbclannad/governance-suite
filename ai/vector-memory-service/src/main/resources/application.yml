@@ -82,7 +82,7 @@ spring:
       base-url: https://api.deepseek.com
       chat:
         options:
-          model: deepseek-v4-pro
+          model: ${DEEPSEEK_MODEL:deepseek-flash}
           temperature: 0.7
           max-tokens: 2000
 
