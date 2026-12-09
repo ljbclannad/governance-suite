@@ -6,45 +6,15 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * 统一错误响应
- */
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
+@Data @Builder @NoArgsConstructor @AllArgsConstructor
 public class ErrorResponse {
-
     private Integer code;
-    private String message;
-    private String detail;
+    private String message, detail, path, traceId;
     private Long timestamp;
-    private String path;
-    private String traceId;
 
-    public static ErrorResponse of(ErrorCode errorCode) {
-        return ErrorResponse.builder()
-                .code(errorCode.getCode())
-                .message(errorCode.getMessage())
-                .timestamp(System.currentTimeMillis())
-                .build();
-    }
-
-    public static ErrorResponse of(ErrorCode errorCode, String detail) {
-        return ErrorResponse.builder()
-                .code(errorCode.getCode())
-                .message(errorCode.getMessage())
-                .detail(detail)
-                .timestamp(System.currentTimeMillis())
-                .build();
-    }
-
+    public static ErrorResponse of(ErrorCode ec) { return of(ec.getCode(), ec.getMessage(), null); }
+    public static ErrorResponse of(ErrorCode ec, String detail) { return of(ec.getCode(), ec.getMessage(), detail); }
     public static ErrorResponse of(int code, String message, String detail) {
-        return ErrorResponse.builder()
-                .code(code)
-                .message(message)
-                .detail(detail)
-                .timestamp(System.currentTimeMillis())
-                .build();
+        return builder().code(code).message(message).detail(detail).timestamp(System.currentTimeMillis()).build();
     }
 }

@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.ArgumentMatchers.anyList;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -13,7 +15,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -31,8 +33,8 @@ import com.sun.net.httpserver.HttpServer;
 class DeepSeekClientStreamUsageTest {
 
     @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void emitsActualUsageInDoneEvenWhenFinalChunkHasNoContent(boolean usageOnly) throws Exception {
+    @CsvSource({"false,false", "false,true", "true,false", "true,true"})
+    void emitsActualUsageInDoneEvenWhenFinalChunkHasNoContent(boolean usageOnly, boolean layered) throws Exception {
         var modelRequest = new AtomicReference<JsonNode>();
         var mapper = new ObjectMapper();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -57,16 +59,23 @@ class DeepSeekClientStreamUsageTest {
         try {
             var model = new OpenAiChatModel(new OpenAiApi("http://127.0.0.1:" + server.getAddress().getPort(), "test"));
             var budget = mock(ContextBudgetManager.class);
-            when(budget.buildBudgetedSystemPrompt(any(), any(), any(LayeredMemories.class), any(), any(), any()))
-                    .thenReturn("系统提示");
+            if (layered) {
+                when(budget.buildBudgetedSystemPrompt(any(), any(), any(LayeredMemories.class), any(), any(), any()))
+                        .thenReturn("系统提示");
+            } else {
+                when(budget.buildBudgetedSystemPrompt(any(), any(), anyList(), any(), any(), any()))
+                        .thenReturn("系统提示");
+            }
             var client = new DeepSeekClient(model, model, budget, mock(TokenMonitor.class), new ContextBudgetProperties());
             ReflectionTestUtils.setField(client, "model", "deepseek-v4-pro");
             var request = new ChatRequest();
             request.setConversationId("conversation");
             request.setMessage("测试问题");
 
-            var events = client.chatStream(request, null, null, LayeredMemories.builder().build())
-                    .collectList().block(Duration.ofSeconds(5));
+            var stream = layered ? client.chatStream(request, null, null, LayeredMemories.builder().build())
+                    : client.chatStream(request, null, null, List.of());
+            verifyNoInteractions(budget);
+            var events = stream.collectList().block(Duration.ofSeconds(5));
 
             assertTrue(modelRequest.get().path("stream_options").path("include_usage").asBoolean());
             assertEquals(List.of(StreamEvent.EventType.START, StreamEvent.EventType.CONTENT, StreamEvent.EventType.DONE),

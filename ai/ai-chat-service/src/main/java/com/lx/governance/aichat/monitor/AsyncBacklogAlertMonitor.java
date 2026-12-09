@@ -21,7 +21,6 @@ public class AsyncBacklogAlertMonitor {
 
     private final AsyncBacklogAlertProperties properties;
     private final AiAsyncBacklogMetrics backlogMetrics;
-
     private final Map<String, AlertState> alertStates = new HashMap<>();
 
     @Scheduled(fixedDelayString = "${ai-chat.async-backlog-alert.check-interval-ms:30000}")
@@ -29,9 +28,7 @@ public class AsyncBacklogAlertMonitor {
         if (!properties.isEnabled()) {
             return;
         }
-
-        long now = System.currentTimeMillis();
-        for (AlertEvent event : inspectAlerts(now)) {
+        for (AlertEvent event : inspectAlerts(System.currentTimeMillis())) {
             if (event.recovered()) {
                 log.info(event.message());
             } else {
@@ -42,59 +39,34 @@ public class AsyncBacklogAlertMonitor {
 
     List<AlertEvent> inspectAlerts(long now) {
         List<AlertEvent> events = new ArrayList<>();
-        events.addAll(evaluateMetric(
-                "memory_extraction_queue",
-                "memory.extraction.queue backlog",
-                backlogMetrics.memoryExtractionReadyCount(),
-                properties.getQueueThresholds().getMemoryExtractionReadyThreshold(),
-                now));
-        events.addAll(evaluateMetric(
-                "chat_history_sync_queue",
-                "chat.history.sync.queue backlog",
-                backlogMetrics.chatHistorySyncReadyCount(),
-                properties.getQueueThresholds().getChatHistorySyncReadyThreshold(),
-                now));
+        var thresholds = properties.getQueueThresholds();
+        evaluateMetric(events, "memory_extraction_queue", "memory.extraction.queue backlog",
+                backlogMetrics.memoryExtractionReadyCount(), thresholds.getMemoryExtractionReadyThreshold(), now);
+        evaluateMetric(events, "chat_history_sync_queue", "chat.history.sync.queue backlog",
+                backlogMetrics.chatHistorySyncReadyCount(), thresholds.getChatHistorySyncReadyThreshold(), now);
         return events;
     }
 
-    private List<AlertEvent> evaluateMetric(
-            String key,
-            String metricName,
-            double currentValue,
-            double threshold,
-            long now) {
-        List<AlertEvent> events = new ArrayList<>();
+    private void evaluateMetric(List<AlertEvent> events, String key, String metricName,
+                                double currentValue, double threshold, long now) {
         AlertState state = alertStates.computeIfAbsent(key, ignored -> new AlertState());
-        boolean overThreshold = currentValue >= threshold;
-
-        if (overThreshold) {
-            boolean firstTrigger = !state.alerting;
-            boolean shouldRepeat = now - state.lastAlertAt >= properties.getRepeatAlertIntervalMs();
-            if (firstTrigger || shouldRepeat) {
+        if (currentValue >= threshold) {
+            if (!state.alerting || now - state.lastAlertAt >= properties.getRepeatAlertIntervalMs()) {
                 state.alerting = true;
                 state.lastAlertAt = now;
                 events.add(new AlertEvent(false,
-                        String.format("异步积压告警 - %s=%s, threshold=%s", metricName, format(currentValue),
-                                format(threshold))));
+                        String.format("异步积压告警 - %s=%s, threshold=%s", metricName, format(currentValue), format(threshold))));
             }
-            return events;
-        }
-
-        if (state.alerting) {
+        } else if (state.alerting) {
             state.alerting = false;
             state.lastAlertAt = 0L;
             events.add(new AlertEvent(true,
-                    String.format("异步积压恢复 - %s=%s, threshold=%s", metricName, format(currentValue),
-                            format(threshold))));
+                    String.format("异步积压恢复 - %s=%s, threshold=%s", metricName, format(currentValue), format(threshold))));
         }
-        return events;
     }
 
     private String format(double value) {
-        if (value == Math.rint(value)) {
-            return String.valueOf((long) value);
-        }
-        return String.format("%.1f", value);
+        return value == Math.rint(value) ? String.valueOf((long) value) : String.format("%.1f", value);
     }
 
     private static final class AlertState {

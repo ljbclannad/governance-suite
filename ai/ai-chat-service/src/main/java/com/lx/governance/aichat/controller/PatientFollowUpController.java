@@ -4,6 +4,10 @@ import com.lx.governance.aichat.dto.PatientFollowUpStatus;
 import com.lx.governance.aichat.service.ChatConversationAccess;
 import com.lx.governance.aichat.service.DoctorAssistantAgentEndpoint;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
@@ -18,11 +22,6 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
-
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Supplier;
 
 @RestController
 @RequestMapping("/api/patient")
@@ -45,17 +44,15 @@ public class PatientFollowUpController {
 
     @GetMapping("/session")
     public ResponseEntity<Map<String, String>> session(HttpServletRequest caller) {
-        if (caller.getUserPrincipal() == null) {
-            return response(Map.of());
-        }
-        return response(Map.of("customerId", ChatConversationAccess.requirePatient(caller, null)));
+        if (caller.getUserPrincipal() == null) return noStore(Map.of());
+        return noStore(Map.of("customerId", ChatConversationAccess.requirePatient(caller, null)));
     }
 
     @GetMapping("/follow-up-progress")
     public ResponseEntity<PatientFollowUpStatus> progress(HttpServletRequest caller, @RequestParam String conversationId) {
         String patient = ChatConversationAccess.requirePatient(caller, null);
         access.requireOwnedConversation(conversationId, patient);
-        return response(read(() -> request("/internal/patient-tasks/follow-up-status", patient, "conversationId", conversationId)
+        return noStore(read(() -> get("/internal/patient-tasks/follow-up-status", patient, "conversationId", conversationId)
                 .body(PatientFollowUpStatus.class)));
     }
 
@@ -63,31 +60,27 @@ public class PatientFollowUpController {
     public ResponseEntity<List<Reminder>> inbox(HttpServletRequest caller,
             @RequestParam(defaultValue = "9223372036854775807") long beforeId) {
         String patient = ChatConversationAccess.requirePatient(caller, null);
-        return response(read(() -> request("/internal/patient-tasks/follow-up-inbox", patient, "beforeId", beforeId)
+        return noStore(read(() -> get("/internal/patient-tasks/follow-up-inbox", patient, "beforeId", beforeId)
                 .body(new ParameterizedTypeReference<List<Reminder>>() {})));
     }
 
-    private RestClient.ResponseSpec request(String path, String patient, String param, Object value) {
+    private RestClient.ResponseSpec get(String path, String patient, String param, Object value) {
         var uri = UriComponentsBuilder.fromUri(endpoint.resolve(path))
                 .queryParam("customerId", "{patient}").queryParam(param, "{value}").encode().buildAndExpand(patient, value).toUri();
         return client.get().uri(uri).header("X-Follow-Up-Token", serviceToken).retrieve();
     }
 
-    private <T> T read(Supplier<T> operation) {
+    private <T> T read(Supplier<T> op) {
         if (!serviceToken.isBlank()) {
             try {
-                T result = operation.get();
-                if (result != null) {
-                    return result;
-                }
-            } catch (RestClientException ignored) {
-                // 服务间响应的错误细节留在服务端。
-            }
+                T result = op.get();
+                if (result != null) return result;
+            } catch (RestClientException ignored) {}
         }
         throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "随访服务暂不可用");
     }
 
-    private static <T> ResponseEntity<T> response(T body) {
+    private static <T> ResponseEntity<T> noStore(T body) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
     }
 }

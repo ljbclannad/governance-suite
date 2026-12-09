@@ -2,25 +2,10 @@ package com.lx.governance.aichat.quota;
 
 import lombok.Getter;
 
-/**
- * 配额类型
- */
 @Getter
 public enum QuotaType {
-
-    /**
-     * 按日配额
-     */
     DAILY("daily", "每日配额"),
-
-    /**
-     * 按月配额
-     */
     MONTHLY("monthly", "每月配额"),
-
-    /**
-     * 总配额（不重置）
-     */
     TOTAL("total", "总配额");
 
     private final String code;
@@ -33,10 +18,10 @@ public enum QuotaType {
 
     public static QuotaType fromCode(String code) {
         for (QuotaType type : values()) {
-            if (type.code.equals(code)) {
+            if (type.code.equalsIgnoreCase(code)) {
                 return type;
             }
         }
-        throw new IllegalArgumentException("Unknown quota type: " + code);
+        throw new IllegalArgumentException("未知的配额类型: " + code);
     }
 }

@@ -2,12 +2,14 @@ package com.lx.governance.aichat.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -61,12 +63,18 @@ class DeepSeekClientMetricsTest {
         ReflectionTestUtils.setField(deepSeekClient, "model", "deepseek-chat");
         ReflectionTestUtils.setField(deepSeekClient, "promptPricePer1kTokens", 0.5D);
         ReflectionTestUtils.setField(deepSeekClient, "completionPricePer1kTokens", 1.0D);
-        when(contextBudgetManager.buildBudgetedSystemPrompt(any(), any(), any(LayeredMemories.class), any(), any(), any()))
-                .thenReturn("system");
     }
 
-    @Test
-    void shouldRecordDirectChatTokenCostToPlatformMetrics() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void shouldRecordDirectChatTokenCostToPlatformMetrics(boolean layered) {
+        if (layered) {
+            when(contextBudgetManager.buildBudgetedSystemPrompt(any(), any(), any(LayeredMemories.class), any(), any(), any()))
+                    .thenReturn("system");
+        } else {
+            when(contextBudgetManager.buildBudgetedSystemPrompt(any(), any(), anyList(), any(), any(), any()))
+                    .thenReturn("system");
+        }
         when(chatModel.call(any(Prompt.class))).thenReturn(successResponse("ok", 100, 50, 150));
 
         ChatRequest request = new ChatRequest();
@@ -74,7 +82,8 @@ class DeepSeekClientMetricsTest {
         request.setConversationId("conv-1");
         request.setMessage("hello");
 
-        var result = deepSeekClient.chat(request, null, null, LayeredMemories.builder().build());
+        var result = layered ? deepSeekClient.chat(request, null, null, LayeredMemories.builder().build())
+                : deepSeekClient.chat(request, null, null, List.of());
         assertEquals(100, result.getMetadata().getTokenUsage().promptTokens());
         assertEquals(50, result.getMetadata().getTokenUsage().completionTokens());
         assertEquals(150, result.getMetadata().getTokenUsage().totalTokens());

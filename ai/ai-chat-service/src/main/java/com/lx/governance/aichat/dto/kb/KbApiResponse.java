@@ -1,7 +1,5 @@
 package com.lx.governance.aichat.dto.kb;
-
 import lombok.Data;
-
 @Data
 public class KbApiResponse<T> {
     private boolean success;

@@ -5,161 +5,62 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Component;
-
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 
-/**
- * 工具调用监控指标
- */
 @Slf4j
 @Component
 public class ToolMetrics {
-
     private final MeterRegistry meterRegistry;
     private final Set<String> boundExecutors = ConcurrentHashMap.newKeySet();
 
-    public ToolMetrics(MeterRegistry meterRegistry) {
-        this.meterRegistry = meterRegistry;
+    public ToolMetrics(MeterRegistry meterRegistry) { this.meterRegistry = meterRegistry; }
+
+    public void recordToolCall(String tool, ToolRiskLevel riskLevel) {
+        counter("tool.calls.total", "工具调用总次数", "tool", tool, "risk_level", riskLevel.name());
+        log.debug("工具调用: tool={}, riskLevel={}", tool, riskLevel);
     }
 
-    /**
-     * 记录工具调用
-     */
-    public void recordToolCall(String toolName, ToolRiskLevel riskLevel) {
-        // 总调用次数
-        Counter.builder("tool.calls.total")
-            .tag("tool", toolName)
-            .tag("risk_level", riskLevel.name())
-            .description("工具调用总次数")
-            .register(meterRegistry)
-            .increment();
-
-        log.debug("工具调用: tool={}, riskLevel={}", toolName, riskLevel);
+    public void recordToolSuccess(String tool, long durationMs) {
+        counter("tool.calls.success", "工具执行成功次数", "tool", tool);
+        recordDuration(tool, "success", durationMs);
+        log.debug("工具执行成功: tool={}, duration={}ms", tool, durationMs);
     }
 
-    /**
-     * 记录工具执行成功
-     */
-    public void recordToolSuccess(String toolName, long durationMs) {
-        // 成功次数
-        Counter.builder("tool.calls.success")
-            .tag("tool", toolName)
-            .description("工具执行成功次数")
-            .register(meterRegistry)
-            .increment();
+    public void recordToolFailure(String tool, String errorType) { recordToolFailure(tool, errorType, 0L); }
 
-        // 执行耗时
-        recordToolDuration(toolName, "success", durationMs);
-
-        log.debug("工具执行成功: tool={}, duration={}ms", toolName, durationMs);
+    public void recordToolFailure(String tool, String errorType, long durationMs) {
+        counter("tool.calls.failure", "工具执行失败次数", "tool", tool, "error_type", errorType);
+        recordDuration(tool, "failure", durationMs);
+        log.debug("工具执行失败: tool={}, errorType={}", tool, errorType);
     }
 
-    /**
-     * 记录工具执行失败
-     */
-    public void recordToolFailure(String toolName, String errorType) {
-        recordToolFailure(toolName, errorType, 0L);
+    public void recordToolNeedsApproval(String tool) {
+        counter("tool.calls.needs_approval", "工具需要审批次数", "tool", tool);
+        log.debug("工具需要审批: tool={}", tool);
     }
 
-    public void recordToolFailure(String toolName, String errorType, long durationMs) {
-        // 失败次数
-        Counter.builder("tool.calls.failure")
-            .tag("tool", toolName)
-            .tag("error_type", errorType)
-            .description("工具执行失败次数")
-            .register(meterRegistry)
-            .increment();
+    public void recordToolCallByRiskLevel(ToolRiskLevel riskLevel) { counter("tool.calls.by_risk_level", "按风险等级的工具调用次数", "risk_level", riskLevel.name()); }
+    public void recordToolPopularity(String tool) { counter("tool.popularity", "工具调用频率统计", "tool", tool); }
+    public void recordToolExecutorRejected(String name) { counter("tool.executor.rejected", "工具执行线程池拒绝次数", "executor", name); }
 
-        recordToolDuration(toolName, "failure", durationMs);
-
-        log.debug("工具执行失败: tool={}, errorType={}", toolName, errorType);
+    public void bindToolExecutor(String name, ThreadPoolExecutor exec) {
+        if (!boundExecutors.add(name)) return;
+        Gauge.builder("tool.executor.active", exec, ThreadPoolExecutor::getActiveCount).tag("executor", name).description("工具执行线程池活跃线程数").register(meterRegistry);
+        Gauge.builder("tool.executor.pool.size", exec, ThreadPoolExecutor::getPoolSize).tag("executor", name).description("工具执行线程池当前大小").register(meterRegistry);
+        Gauge.builder("tool.executor.queue.size", exec, e -> e.getQueue().size()).tag("executor", name).description("工具执行线程池队列积压数").register(meterRegistry);
+        Gauge.builder("tool.executor.queue.remaining", exec, e -> e.getQueue().remainingCapacity()).tag("executor", name).description("工具执行线程池队列剩余容量").register(meterRegistry);
+        Gauge.builder("tool.executor.max.pool.size", exec, ThreadPoolExecutor::getMaximumPoolSize).tag("executor", name).description("工具执行线程池最大线程数").register(meterRegistry);
     }
 
-    /**
-     * 记录工具需要审批
-     */
-    public void recordToolNeedsApproval(String toolName) {
-        Counter.builder("tool.calls.needs_approval")
-            .tag("tool", toolName)
-            .description("工具需要审批次数")
-            .register(meterRegistry)
-            .increment();
+    private void counter(String name, String desc, String... tags) { Counter.builder(name).tags(tags).description(desc).register(meterRegistry).increment(); }
 
-        log.debug("工具需要审批: tool={}", toolName);
-    }
-
-    /**
-     * 记录按风险等级的工具调用分布
-     */
-    public void recordToolCallByRiskLevel(ToolRiskLevel riskLevel) {
-        Counter.builder("tool.calls.by_risk_level")
-            .tag("risk_level", riskLevel.name())
-            .description("按风险等级的工具调用次数")
-            .register(meterRegistry)
-            .increment();
-    }
-
-    /**
-     * 记录工具调用频率（Top N）
-     */
-    public void recordToolPopularity(String toolName) {
-        Counter.builder("tool.popularity")
-            .tag("tool", toolName)
-            .description("工具调用频率统计")
-            .register(meterRegistry)
-            .increment();
-    }
-
-    public void bindToolExecutor(String executorName, ThreadPoolExecutor executor) {
-        if (!boundExecutors.add(executorName)) {
-            return;
-        }
-
-        Gauge.builder("tool.executor.active", executor, ThreadPoolExecutor::getActiveCount)
-            .tag("executor", executorName)
-            .description("工具执行线程池活跃线程数")
-            .register(meterRegistry);
-        Gauge.builder("tool.executor.pool.size", executor, ThreadPoolExecutor::getPoolSize)
-            .tag("executor", executorName)
-            .description("工具执行线程池当前大小")
-            .register(meterRegistry);
-        Gauge.builder("tool.executor.queue.size", executor, threadPoolExecutor -> threadPoolExecutor.getQueue().size())
-            .tag("executor", executorName)
-            .description("工具执行线程池队列积压数")
-            .register(meterRegistry);
-        Gauge.builder("tool.executor.queue.remaining", executor, threadPoolExecutor -> threadPoolExecutor.getQueue().remainingCapacity())
-            .tag("executor", executorName)
-            .description("工具执行线程池队列剩余容量")
-            .register(meterRegistry);
-        Gauge.builder("tool.executor.max.pool.size", executor, ThreadPoolExecutor::getMaximumPoolSize)
-            .tag("executor", executorName)
-            .description("工具执行线程池最大线程数")
-            .register(meterRegistry);
-    }
-
-    public void recordToolExecutorRejected(String executorName) {
-        Counter.builder("tool.executor.rejected")
-            .tag("executor", executorName)
-            .description("工具执行线程池拒绝次数")
-            .register(meterRegistry)
-            .increment();
-    }
-
-    private void recordToolDuration(String toolName, String outcome, long durationMs) {
-        if (durationMs < 0) {
-            return;
-        }
-
-        Timer.builder("tool.execution.duration")
-            .tag("tool", toolName)
-            .tag("outcome", outcome)
-            .description("工具执行耗时")
-            .register(meterRegistry)
-            .record(durationMs, TimeUnit.MILLISECONDS);
+    private void recordDuration(String tool, String outcome, long ms) {
+        if (ms >= 0) Timer.builder("tool.execution.duration").tag("tool", tool).tag("outcome", outcome).description("工具执行耗时")
+                .register(meterRegistry).record(ms, TimeUnit.MILLISECONDS);
     }
 }

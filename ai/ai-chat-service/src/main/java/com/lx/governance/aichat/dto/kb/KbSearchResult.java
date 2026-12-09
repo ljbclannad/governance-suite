@@ -1,9 +1,6 @@
 package com.lx.governance.aichat.dto.kb;
-
 import java.util.Map;
-
 import lombok.Data;
-
 @Data
 public class KbSearchResult {
     private String chunkId;

@@ -2,12 +2,8 @@ package com.lx.governance.aichat.exception;
 
 import lombok.Getter;
 
-/**
- * AI Chat 业务异常基类
- */
 @Getter
 public class AiChatException extends RuntimeException {
-
     private final ErrorCode errorCode;
     private final String detail;
 

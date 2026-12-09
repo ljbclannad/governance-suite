@@ -1,18 +1,20 @@
 package com.health.agent.learning.service;
 
+import com.health.agent.learning.entity.AgentRunOutcomeEntity;
+import com.health.agent.learning.enums.AgentOutcomeLabel;
+import com.health.agent.learning.mapper.AgentRunOutcomeMapper;
+import com.health.agent.learning.model.AgentRunOutcome;
+import org.springframework.stereotype.Service;
+
 import java.time.LocalDateTime;
 import java.util.Optional;
 
-import org.springframework.stereotype.Service;
-
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.health.agent.learning.entity.AgentRunOutcomeEntity;
-import com.health.agent.learning.mapper.AgentRunOutcomeMapper;
-import com.health.agent.learning.model.AgentRunOutcome;
+import static com.health.agent.learning.service.LearningSupport.selectByRunId;
+import static com.health.agent.learning.service.LearningSupport.isBlank;
+import static com.health.agent.learning.service.LearningSupport.val;
 
 @Service
 public class DefaultAgentOutcomeRecorder implements AgentOutcomeRecorder {
-
     private final AgentRunOutcomeMapper mapper;
 
     public DefaultAgentOutcomeRecorder(AgentRunOutcomeMapper mapper) {
@@ -21,96 +23,58 @@ public class DefaultAgentOutcomeRecorder implements AgentOutcomeRecorder {
 
     @Override
     public void createOrUpdate(AgentRunOutcome outcome) {
-        if (outcome == null || isBlank(outcome.getRunId())) {
-            return;
-        }
-        AgentRunOutcomeEntity existing = selectByRunId(outcome.getRunId()).orElse(null);
+        if (outcome == null || isBlank(outcome.getRunId())) return;
+        AgentRunOutcomeEntity existing = selectByRunId(mapper, AgentRunOutcomeEntity::getRunId, outcome.getRunId()).orElse(null);
+        LocalDateTime now = LocalDateTime.now();
         if (existing == null) {
-            AgentRunOutcomeEntity entity = toEntity(outcome);
-            LocalDateTime now = LocalDateTime.now();
+            AgentRunOutcomeEntity entity = new AgentRunOutcomeEntity();
+            merge(entity, outcome);
             entity.setCreatedAt(now);
             entity.setUpdatedAt(now);
             mapper.insert(entity);
             return;
         }
         merge(existing, outcome);
-        existing.setUpdatedAt(LocalDateTime.now());
+        existing.setUpdatedAt(now);
         mapper.updateById(existing);
     }
 
     @Override
     public Optional<AgentRunOutcome> findByRunId(String runId) {
-        return selectByRunId(runId).map(this::toModel);
+        return selectByRunId(mapper, AgentRunOutcomeEntity::getRunId, runId).map(this::toModel);
     }
 
-    private Optional<AgentRunOutcomeEntity> selectByRunId(String runId) {
-        if (isBlank(runId)) {
-            return Optional.empty();
-        }
-        LambdaQueryWrapper<AgentRunOutcomeEntity> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(AgentRunOutcomeEntity::getRunId, runId).last("LIMIT 1");
-        return Optional.ofNullable(mapper.selectOne(wrapper));
+    private void merge(AgentRunOutcomeEntity e, AgentRunOutcome o) {
+        e.setRunId(val(e.getRunId(), o.getRunId()));
+        e.setSessionId(val(e.getSessionId(), o.getSessionId()));
+        e.setScene(val(e.getScene(), o.getScene()));
+        e.setTaskType(val(e.getTaskType(), o.getTaskType()));
+        e.setCustomerId(val(e.getCustomerId(), o.getCustomerId()));
+        e.setDoctorId(val(e.getDoctorId(), o.getDoctorId()));
+        e.setFinalStatus(val(e.getFinalStatus(), o.getFinalStatus()));
+        e.setOutcomeLabel(o.getOutcomeLabel() != null ? o.getOutcomeLabel().name() : e.getOutcomeLabel());
+        e.setFallbackUsed(val(e.getFallbackUsed(), o.getFallbackUsed()));
+        e.setManualReviewRequired(val(e.getManualReviewRequired(), o.getManualReviewRequired()));
+        e.setManualOverride(val(e.getManualOverride(), o.getManualOverride()));
+        e.setDoctorAccepted(val(e.getDoctorAccepted(), o.getDoctorAccepted()));
+        e.setDoctorRejected(val(e.getDoctorRejected(), o.getDoctorRejected()));
+        e.setEvidenceSufficient(val(e.getEvidenceSufficient(), o.getEvidenceSufficient()));
+        e.setToolErrorCount(val(e.getToolErrorCount(), o.getToolErrorCount()));
+        e.setRetryCount(val(e.getRetryCount(), o.getRetryCount()));
+        e.setDurationMs(val(e.getDurationMs(), o.getDurationMs()));
+        e.setErrorCode(val(e.getErrorCode(), o.getErrorCode()));
+        e.setErrorMessage(val(e.getErrorMessage(), o.getErrorMessage()));
     }
 
-    private AgentRunOutcomeEntity toEntity(AgentRunOutcome outcome) {
-        AgentRunOutcomeEntity entity = new AgentRunOutcomeEntity();
-        merge(entity, outcome);
-        return entity;
-    }
-
-    private void merge(AgentRunOutcomeEntity entity, AgentRunOutcome outcome) {
-        entity.setRunId(valueOr(entity.getRunId(), outcome.getRunId()));
-        entity.setSessionId(valueOr(entity.getSessionId(), outcome.getSessionId()));
-        entity.setScene(valueOr(entity.getScene(), outcome.getScene()));
-        entity.setTaskType(valueOr(entity.getTaskType(), outcome.getTaskType()));
-        entity.setCustomerId(valueOr(entity.getCustomerId(), outcome.getCustomerId()));
-        entity.setDoctorId(valueOr(entity.getDoctorId(), outcome.getDoctorId()));
-        entity.setFinalStatus(valueOr(entity.getFinalStatus(), outcome.getFinalStatus()));
-        entity.setOutcomeLabel(outcome.getOutcomeLabel() != null ? outcome.getOutcomeLabel().name() : entity.getOutcomeLabel());
-        entity.setFallbackUsed(valueOr(entity.getFallbackUsed(), outcome.getFallbackUsed()));
-        entity.setManualReviewRequired(valueOr(entity.getManualReviewRequired(), outcome.getManualReviewRequired()));
-        entity.setManualOverride(valueOr(entity.getManualOverride(), outcome.getManualOverride()));
-        entity.setDoctorAccepted(valueOr(entity.getDoctorAccepted(), outcome.getDoctorAccepted()));
-        entity.setDoctorRejected(valueOr(entity.getDoctorRejected(), outcome.getDoctorRejected()));
-        entity.setEvidenceSufficient(valueOr(entity.getEvidenceSufficient(), outcome.getEvidenceSufficient()));
-        entity.setToolErrorCount(valueOr(entity.getToolErrorCount(), outcome.getToolErrorCount()));
-        entity.setRetryCount(valueOr(entity.getRetryCount(), outcome.getRetryCount()));
-        entity.setDurationMs(valueOr(entity.getDurationMs(), outcome.getDurationMs()));
-        entity.setErrorCode(valueOr(entity.getErrorCode(), outcome.getErrorCode()));
-        entity.setErrorMessage(valueOr(entity.getErrorMessage(), outcome.getErrorMessage()));
-    }
-
-    private AgentRunOutcome toModel(AgentRunOutcomeEntity entity) {
+    private AgentRunOutcome toModel(AgentRunOutcomeEntity e) {
         return AgentRunOutcome.builder()
-                .runId(entity.getRunId())
-                .sessionId(entity.getSessionId())
-                .scene(entity.getScene())
-                .taskType(entity.getTaskType())
-                .customerId(entity.getCustomerId())
-                .doctorId(entity.getDoctorId())
-                .finalStatus(entity.getFinalStatus())
-                .outcomeLabel(entity.getOutcomeLabel() != null
-                        ? com.health.agent.learning.enums.AgentOutcomeLabel.valueOf(entity.getOutcomeLabel())
-                        : null)
-                .fallbackUsed(entity.getFallbackUsed())
-                .manualReviewRequired(entity.getManualReviewRequired())
-                .manualOverride(entity.getManualOverride())
-                .doctorAccepted(entity.getDoctorAccepted())
-                .doctorRejected(entity.getDoctorRejected())
-                .evidenceSufficient(entity.getEvidenceSufficient())
-                .toolErrorCount(entity.getToolErrorCount())
-                .retryCount(entity.getRetryCount())
-                .durationMs(entity.getDurationMs())
-                .errorCode(entity.getErrorCode())
-                .errorMessage(entity.getErrorMessage())
-                .build();
-    }
-
-    private <T> T valueOr(T current, T next) {
-        return next != null ? next : current;
-    }
-
-    private boolean isBlank(String value) {
-        return value == null || value.isBlank();
+                .runId(e.getRunId()).sessionId(e.getSessionId()).scene(e.getScene()).taskType(e.getTaskType())
+                .customerId(e.getCustomerId()).doctorId(e.getDoctorId()).finalStatus(e.getFinalStatus())
+                .outcomeLabel(e.getOutcomeLabel() != null ? AgentOutcomeLabel.valueOf(e.getOutcomeLabel()) : null)
+                .fallbackUsed(e.getFallbackUsed()).manualReviewRequired(e.getManualReviewRequired())
+                .manualOverride(e.getManualOverride()).doctorAccepted(e.getDoctorAccepted())
+                .doctorRejected(e.getDoctorRejected()).evidenceSufficient(e.getEvidenceSufficient())
+                .toolErrorCount(e.getToolErrorCount()).retryCount(e.getRetryCount()).durationMs(e.getDurationMs())
+                .errorCode(e.getErrorCode()).errorMessage(e.getErrorMessage()).build();
     }
 }

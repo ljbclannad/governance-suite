@@ -11,26 +11,18 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-/**
- * 聊天记录实体
- */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("chat_message")
 public class ChatMessage {
-
     @TableId(type = IdType.AUTO)
     private Long id;
-
     private String customerId;
-
     @TableField("role")
     private String sender;
-
     @TableField("content")
     private String message;
-
     private LocalDateTime createdAt;
 }

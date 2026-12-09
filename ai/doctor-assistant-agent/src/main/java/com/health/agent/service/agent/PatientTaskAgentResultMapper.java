@@ -1,192 +1,113 @@
 package com.health.agent.service.agent;
 
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
-
-import org.springframework.stereotype.Component;
-
 import com.health.agent.dto.agent.AgentExecutionCommand;
-import com.health.agent.dto.patient.AgentTaskSource;
-import com.health.agent.dto.patient.DoctorAssistantPendingTaskPayload;
-import com.health.agent.dto.patient.DoctorAssistantTaskRequest;
-import com.health.agent.dto.patient.DoctorAssistantTaskStatus;
-import com.health.agent.dto.patient.DoctorWorkbenchPayload;
-import com.health.agent.dto.patient.EvidenceDetail;
-import com.health.agent.dto.patient.PatientVisibleEvidence;
-import com.health.agent.dto.patient.StructuredTaskResult;
+import com.health.agent.dto.patient.*;
 import com.health.agent.model.AgentResult;
 import com.health.agent.model.PendingTask;
-import com.health.agent.model.ResultStatus;
 import com.health.agent.model.StructuredEvidenceItem;
 import com.health.agent.model.StructuredFinalAnswer;
-import com.lx.governance.agentplatform.model.WorkbenchAction;
-import com.lx.governance.agentplatform.model.WorkbenchActionType;
-import com.lx.governance.agentplatform.model.PlatformTraceContext;
-import com.lx.governance.agentplatform.model.WorkbenchPayload;
-import com.lx.governance.agentplatform.model.WorkbenchPendingTask;
-import com.lx.governance.agentplatform.model.WorkbenchViewType;
+import com.lx.governance.agentplatform.model.*;
+import org.springframework.stereotype.Component;
+
+import java.time.Instant;
+import java.util.*;
+import java.util.stream.Collectors;
+
+import static com.health.agent.service.agent.PlatformMappingSupport.linkedMap;
+import static com.health.agent.service.agent.PlatformMappingSupport.toEpochMillis;
 
 @Component
 public class PatientTaskAgentResultMapper {
+    private static final Set<String> UPSTREAM_SOURCES = Set.of(
+            "AI_CHAT_SESSION_CONTEXT", "PROFILE_SNAPSHOT", "AI_CHAT_MEMORY", "TRIGGER_DECISION");
 
-    private static final Set<String> UPSTREAM_EVIDENCE_SOURCES = Set.of(
-            "AI_CHAT_SESSION_CONTEXT",
-            "PROFILE_SNAPSHOT",
-            "AI_CHAT_MEMORY",
-            "TRIGGER_DECISION");
-
-    public StructuredTaskResult toStructuredTaskResult(
-        StructuredFinalAnswer finalAnswer,
-        StructuredTaskResult fallback
-    ) {
-        return toStructuredTaskResult(finalAnswer, fallback, null);
+    public StructuredTaskResult toStructuredTaskResult(StructuredFinalAnswer ans, StructuredTaskResult fb) {
+        return toStructuredTaskResult(ans, fb, null);
     }
 
-    public StructuredTaskResult toStructuredTaskResult(
-        StructuredFinalAnswer finalAnswer,
-        StructuredTaskResult fallback,
-        AgentExecutionCommand command
-    ) {
-        if (finalAnswer == null) {
-            return enrichWithUpstreamEvidence(fallback, command);
-        }
-        StructuredTaskResult merged = StructuredTaskResult.builder()
-                .summary(defaultValue(finalAnswer.getSummary(), fallback != null ? fallback.getSummary() : ""))
-                .riskLevel(defaultValue(finalAnswer.getRiskLevel(), fallback != null ? fallback.getRiskLevel() : "MEDIUM"))
-                .needsAttention(finalAnswer.isNeedsAttention()
-                        || (fallback != null && Boolean.TRUE.equals(fallback.getNeedsAttention())))
-                .keyFindings(copyOrDefault(finalAnswer.getKeyFindings(),
-                        fallback != null ? fallback.getKeyFindings() : List.of()))
-                .recommendedActions(copyOrDefault(finalAnswer.getRecommendedActions(),
-                        fallback != null ? fallback.getRecommendedActions() : List.of()))
-                .uncertainties(copyOrDefault(finalAnswer.getUncertainties(),
-                        fallback != null ? fallback.getUncertainties() : List.of()))
-                .supportingEvidence(copyOrDefault(finalAnswer.getSupportingEvidence(),
-                        fallback != null ? fallback.getSupportingEvidence() : List.of()))
-                .evidenceSources(copyOrDefault(finalAnswer.getEvidenceSources(),
-                        fallback != null ? fallback.getEvidenceSources() : List.of()))
-                .inferences(copyOrDefault(finalAnswer.getInferences(),
-                        fallback != null ? fallback.getInferences() : List.of()))
-                .evidenceDetails(copyEvidenceDetails(finalAnswer.getEvidenceDetails(),
-                        fallback != null ? fallback.getEvidenceDetails() : List.of()))
-                .build();
-        return enrichWithUpstreamEvidence(merged, command);
+    public StructuredTaskResult toStructuredTaskResult(StructuredFinalAnswer ans, StructuredTaskResult fb, AgentExecutionCommand cmd) {
+        StructuredTaskResult base = ans == null ? fb : StructuredTaskResult.builder()
+                .summary(def(ans.getSummary(), fb != null ? fb.getSummary() : ""))
+                .riskLevel(def(ans.getRiskLevel(), fb != null ? fb.getRiskLevel() : "MEDIUM"))
+                .needsAttention(ans.isNeedsAttention() || (fb != null && Boolean.TRUE.equals(fb.getNeedsAttention())))
+                .keyFindings(copyList(ans.getKeyFindings(), fb != null ? fb.getKeyFindings() : List.of()))
+                .recommendedActions(copyList(ans.getRecommendedActions(), fb != null ? fb.getRecommendedActions() : List.of()))
+                .uncertainties(copyList(ans.getUncertainties(), fb != null ? fb.getUncertainties() : List.of()))
+                .supportingEvidence(copyList(ans.getSupportingEvidence(), fb != null ? fb.getSupportingEvidence() : List.of()))
+                .evidenceSources(copyList(ans.getEvidenceSources(), fb != null ? fb.getEvidenceSources() : List.of()))
+                .inferences(copyList(ans.getInferences(), fb != null ? fb.getInferences() : List.of()))
+                .evidenceDetails(copyDetails(ans.getEvidenceDetails(), fb != null ? fb.getEvidenceDetails() : List.of())).build();
+        return enrich(base, cmd);
     }
 
-    public DoctorAssistantPendingTaskPayload toPendingTaskPayload(PendingTask pendingTask, String taskId) {
-        if (pendingTask == null) {
-            return null;
-        }
+    public DoctorAssistantPendingTaskPayload toPendingTaskPayload(PendingTask pt, String taskId) {
+        if (pt == null) return null;
+        Long expireAt = toEpochMillis(pt.getExpireAt());
         return DoctorAssistantPendingTaskPayload.builder()
-                .pendingTaskId(pendingTask.getId() != null ? pendingTask.getId() : Math.abs(taskId.hashCode()) + 0L)
-                .agentSessionId(pendingTask.getAgentSessionId())
-                .toolName(pendingTask.getToolName())
-                .toolDescription(pendingTask.getToolDescription())
-                .reason(pendingTask.getReason())
-                .status(pendingTask.getStatus())
-                .reviewComment(pendingTask.getReviewComment())
-                .expireAt(pendingTask.getExpireAt() != null
-                        ? pendingTask.getExpireAt().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                        : Instant.now().plusSeconds(3600).toEpochMilli())
-                .build();
+                .pendingTaskId(pt.getId() != null ? pt.getId() : Math.abs(taskId.hashCode()) + 0L)
+                .agentSessionId(pt.getAgentSessionId()).toolName(pt.getToolName()).toolDescription(pt.getToolDescription())
+                .reason(pt.getReason()).status(pt.getStatus()).reviewComment(pt.getReviewComment())
+                .expireAt(expireAt != null ? expireAt : Instant.now().plusSeconds(3600).toEpochMilli()).build();
     }
 
     public DoctorWorkbenchPayload toDoctorWorkbenchPayload(
-        DoctorAssistantTaskRequest request,
-        AgentExecutionCommand command,
-        String taskId,
-        String agentSessionId,
-        StructuredTaskResult structuredResult,
-        List<PatientVisibleEvidence> patientVisibleEvidence,
-        boolean needsHumanReview,
-        DoctorAssistantPendingTaskPayload pendingTaskPayload,
-        String executionPath,
-        String agentExecutionStatus,
-        String fallbackReason
-    ) {
+            DoctorAssistantTaskRequest req, AgentExecutionCommand cmd, String taskId, String sessionId,
+            StructuredTaskResult res, List<PatientVisibleEvidence> visibleEvidence, boolean needsReview,
+            DoctorAssistantPendingTaskPayload pendingTask, String execPath, String agentStatus, String fallbackReason) {
         return DoctorWorkbenchPayload.builder()
-                .agentSessionId(agentSessionId)
-                .taskId(taskId)
-                .conversationId(request.getConversationId())
-                .correlationId(request.getCorrelationId())
-                .source(command.getSource() == null ? AgentTaskSource.PATIENT_DIALOG_AI_CHAT.name() : command.getSource().name())
-                .auditTag("PATIENT_DIALOG_AGENT_TASK")
-                .reviewStatus(needsHumanReview ? "PENDING_REVIEW" : "AUTO_COMPLETED")
-                .executionPath(executionPath)
-                .agentExecutionStatus(agentExecutionStatus)
-                .fallbackReason(fallbackReason)
-                .taskType(command.getTaskType().name())
-                .riskLevel(structuredResult.getRiskLevel())
-                .needsAttention(structuredResult.getNeedsAttention())
-                .needsHumanReview(needsHumanReview)
-                .evidenceChainSummary(String.join(" | ", structuredResult.getSupportingEvidence()))
-                .keyFindings(structuredResult.getKeyFindings())
-                .recommendedActions(structuredResult.getRecommendedActions())
-                .evidenceSources(structuredResult.getEvidenceSources())
-                .upstreamEvidenceSources(filterEvidenceSources(structuredResult.getEvidenceSources(), true))
-                .agentEvidenceSources(filterEvidenceSources(structuredResult.getEvidenceSources(), false))
-                .inferenceEvidence(copyOrDefault(structuredResult.getInferences(), List.of()))
-                .uncertainties(structuredResult.getUncertainties())
-                .evidenceDetails(toEvidenceDetails(structuredResult))
-                .patientVisibleEvidence(copyPatientVisibleEvidence(patientVisibleEvidence))
-                .pendingTask(pendingTaskPayload)
-                .build();
+                .agentSessionId(sessionId).taskId(taskId).conversationId(req.getConversationId()).correlationId(req.getCorrelationId())
+                .source(cmd.getSource() == null ? AgentTaskSource.PATIENT_DIALOG_AI_CHAT.name() : cmd.getSource().name())
+                .auditTag("PATIENT_DIALOG_AGENT_TASK").reviewStatus(needsReview ? "PENDING_REVIEW" : "AUTO_COMPLETED")
+                .executionPath(execPath).agentExecutionStatus(agentStatus).fallbackReason(fallbackReason)
+                .taskType(cmd.getTaskType().name()).riskLevel(res.getRiskLevel())
+                .needsAttention(res.getNeedsAttention()).needsHumanReview(needsReview)
+                .evidenceChainSummary(String.join(" | ", res.getSupportingEvidence()))
+                .keyFindings(res.getKeyFindings()).recommendedActions(res.getRecommendedActions()).evidenceSources(res.getEvidenceSources())
+                .upstreamEvidenceSources(filterSources(res.getEvidenceSources(), true))
+                .agentEvidenceSources(filterSources(res.getEvidenceSources(), false))
+                .inferenceEvidence(copyList(res.getInferences(), List.of())).uncertainties(res.getUncertainties())
+                .evidenceDetails(toEvidenceDetails(res))
+                .patientVisibleEvidence(visibleEvidence == null ? new ArrayList<>() : visibleEvidence.stream().filter(Objects::nonNull)
+                        .map(i -> PatientVisibleEvidence.builder().title(i.getTitle()).summary(i.getSummary())
+                                .source(i.getSource()).trustLevel(i.getTrustLevel()).build())
+                        .collect(Collectors.toCollection(ArrayList::new)))
+                .pendingTask(pendingTask).build();
     }
 
     public WorkbenchPayload toPlatformWorkbenchPayload(
-            DoctorAssistantTaskRequest request,
-            AgentExecutionCommand command,
-            String taskId,
-            String runId,
-            StructuredTaskResult structuredResult,
-            boolean needsHumanReview,
-            DoctorAssistantPendingTaskPayload pendingTaskPayload,
-            String executionPath,
-            String agentExecutionStatus,
-            String fallbackReason) {
+            DoctorAssistantTaskRequest req, AgentExecutionCommand cmd, String taskId, String runId,
+            StructuredTaskResult res, boolean needsReview, DoctorAssistantPendingTaskPayload pendingTask,
+            String execPath, String agentStatus, String fallbackReason) {
+        List<EvidenceDetail> details = toEvidenceDetails(res);
+        Map<String, Object> viewData = linkedMap("inferenceEvidence", copyList(res.getInferences(), List.of()),
+                "uncertainties", copyList(res.getUncertainties(), List.of()),
+                "supportingEvidence", copyList(res.getSupportingEvidence(), List.of()), "evidenceDetails", details);
+        Map<String, Object> ext = linkedMap("upstreamEvidenceSources", filterSources(res.getEvidenceSources(), true),
+                "agentEvidenceSources", filterSources(res.getEvidenceSources(), false), "evidenceDetails", details);
         return WorkbenchPayload.builder()
-                .runId(runId)
-                .taskId(taskId)
-                .conversationId(request.getConversationId())
-                .correlationId(request.getCorrelationId())
-                .source(command.getSource() == null ? AgentTaskSource.PATIENT_DIALOG_AI_CHAT.name() : command.getSource().name())
-                .taskType(command.getTaskType().name())
-                .viewType(resolveViewType(needsHumanReview, pendingTaskPayload))
-                .reviewStatus(needsHumanReview ? "PENDING_REVIEW" : "AUTO_COMPLETED")
-                .executionPath(executionPath)
-                .agentExecutionStatus(agentExecutionStatus)
-                .fallbackReason(fallbackReason)
-                .riskLevel(structuredResult.getRiskLevel())
-                .needsAttention(structuredResult.getNeedsAttention())
-                .needsHumanReview(needsHumanReview)
-                .title(command.getTaskType().name())
-                .summary(structuredResult.getSummary())
-                .evidenceSummary(String.join(" | ", structuredResult.getSupportingEvidence()))
-                .keyFindings(copyOrDefault(structuredResult.getKeyFindings(), List.of()))
-                .recommendedActions(copyOrDefault(structuredResult.getRecommendedActions(), List.of()))
-                .evidenceSources(copyOrDefault(structuredResult.getEvidenceSources(), List.of()))
-                .availableActions(buildWorkbenchActions(needsHumanReview, pendingTaskPayload))
-                .pendingTask(toWorkbenchPendingTask(pendingTaskPayload, runId))
-                .viewData(buildViewData(structuredResult))
-                .extensions(buildExtensions(structuredResult))
-                .build();
+                .runId(runId).taskId(taskId).conversationId(req.getConversationId()).correlationId(req.getCorrelationId())
+                .source(cmd.getSource() == null ? AgentTaskSource.PATIENT_DIALOG_AI_CHAT.name() : cmd.getSource().name())
+                .taskType(cmd.getTaskType().name())
+                .viewType(needsReview && pendingTask != null ? WorkbenchViewType.APPROVAL
+                        : needsReview ? WorkbenchViewType.REVIEW : WorkbenchViewType.SUMMARY)
+                .reviewStatus(needsReview ? "PENDING_REVIEW" : "AUTO_COMPLETED")
+                .executionPath(execPath).agentExecutionStatus(agentStatus).fallbackReason(fallbackReason)
+                .riskLevel(res.getRiskLevel()).needsAttention(res.getNeedsAttention()).needsHumanReview(needsReview)
+                .title(cmd.getTaskType().name()).summary(res.getSummary())
+                .evidenceSummary(String.join(" | ", res.getSupportingEvidence()))
+                .keyFindings(copyList(res.getKeyFindings(), List.of())).recommendedActions(copyList(res.getRecommendedActions(), List.of()))
+                .evidenceSources(copyList(res.getEvidenceSources(), List.of()))
+                .availableActions(buildWorkbenchActions(needsReview, pendingTask))
+                .pendingTask(pendingTask == null ? null : WorkbenchPendingTask.builder()
+                        .approvalTaskId(String.valueOf(pendingTask.getPendingTaskId())).runId(runId).status(pendingTask.getStatus())
+                        .title(pendingTask.getToolDescription()).reason(pendingTask.getReason()).expireAt(pendingTask.getExpireAt()).build())
+                .viewData(viewData).extensions(ext).build();
     }
 
-    public DoctorAssistantTaskStatus toTaskStatus(AgentResult agentResult, boolean needsHumanReview) {
-        if (needsHumanReview) {
-            return DoctorAssistantTaskStatus.PENDING_APPROVAL;
-        }
-        if (agentResult == null || agentResult.getStatus() == null) {
-            return DoctorAssistantTaskStatus.ERROR;
-        }
-        return switch (agentResult.getStatus()) {
+    public DoctorAssistantTaskStatus toTaskStatus(AgentResult res, boolean needsReview) {
+        if (needsReview) return DoctorAssistantTaskStatus.PENDING_APPROVAL;
+        if (res == null || res.getStatus() == null) return DoctorAssistantTaskStatus.ERROR;
+        return switch (res.getStatus()) {
             case SUCCESS -> DoctorAssistantTaskStatus.SUCCESS;
             case PENDING_APPROVAL -> DoctorAssistantTaskStatus.PENDING_APPROVAL;
             case ERROR, MAX_STEPS -> DoctorAssistantTaskStatus.ERROR;
@@ -194,368 +115,143 @@ public class PatientTaskAgentResultMapper {
     }
 
     public PlatformTraceContext toTraceContext(
-            DoctorAssistantTaskRequest request,
-            AgentExecutionCommand command,
-            String runId,
-            String agentId,
-            String toolName) {
-        PlatformTraceContext upstream = request != null ? request.getTraceContext() : null;
-        return PlatformTraceContext.builder()
-                .traceId(upstream != null ? upstream.getTraceId() : null)
-                .conversationId(request != null ? request.getConversationId() : null)
-                .correlationId(request != null ? request.getCorrelationId() : null)
-                .runId(runId)
-                .stepId(null)
-                .agentId(agentId != null ? agentId : runId)
-                .toolName(toolName)
-                .build();
+            DoctorAssistantTaskRequest req, AgentExecutionCommand cmd, String runId, String agentId, String toolName) {
+        PlatformTraceContext up = req != null ? req.getTraceContext() : null;
+        return PlatformTraceContext.builder().traceId(up != null ? up.getTraceId() : null)
+                .conversationId(req != null ? req.getConversationId() : null)
+                .correlationId(req != null ? req.getCorrelationId() : null)
+                .runId(runId).agentId(agentId != null ? agentId : runId).toolName(toolName).build();
     }
 
-    private List<String> copyOrDefault(List<String> primary, List<String> fallback) {
-        List<String> source = primary != null && !primary.isEmpty() ? primary : fallback;
-        return new ArrayList<>(source == null ? List.of() : source);
-    }
-
-    private String defaultValue(String value, String fallback) {
-        return value == null || value.isBlank() ? fallback : value;
-    }
-
-    private StructuredTaskResult enrichWithUpstreamEvidence(
-            StructuredTaskResult base,
-            AgentExecutionCommand command) {
-        if (base == null) {
-            return null;
+    private StructuredTaskResult enrich(StructuredTaskResult base, AgentExecutionCommand cmd) {
+        if (base == null) return null;
+        List<String> supporting = copyList(base.getSupportingEvidence(), List.of()), sources = copyList(base.getEvidenceSources(), List.of());
+        if (cmd != null) {
+            if (supporting.size() < 2) supporting = mergeUnique(supporting, buildUpstreamEvidence(cmd));
+            sources = mergeUnique(sources, buildUpstreamSources(cmd));
         }
-
-        List<String> supportingEvidence = copyOrDefault(base.getSupportingEvidence(), List.of());
-        List<String> evidenceSources = copyOrDefault(base.getEvidenceSources(), List.of());
-
-        if (command != null) {
-            List<String> upstreamEvidence = buildUpstreamSupportingEvidence(command);
-            List<String> upstreamSources = buildUpstreamEvidenceSources(command);
-            if (supportingEvidence.isEmpty() || supportingEvidence.size() < 2) {
-                supportingEvidence = mergeUnique(supportingEvidence, upstreamEvidence);
-            }
-            evidenceSources = mergeUnique(evidenceSources, upstreamSources);
-        }
-
-        base.setSupportingEvidence(supportingEvidence);
-        base.setEvidenceSources(evidenceSources);
-        if (base.getInferences() == null) {
-            base.setInferences(new ArrayList<>());
-        }
-        List<StructuredEvidenceItem> evidenceDetails = copyEvidenceDetails(base.getEvidenceDetails(), List.of());
-        if (evidenceDetails.isEmpty()) {
-            evidenceDetails = synthesizeEvidenceDetails(supportingEvidence, evidenceSources);
-        }
-        if (command != null) {
-            evidenceDetails = mergeEvidenceDetails(evidenceDetails, buildUpstreamEvidenceDetails(command));
-        }
-        base.setEvidenceDetails(evidenceDetails);
+        base.setSupportingEvidence(supporting);
+        base.setEvidenceSources(sources);
+        if (base.getInferences() == null) base.setInferences(new ArrayList<>());
+        List<StructuredEvidenceItem> details = copyDetails(base.getEvidenceDetails(), List.of());
+        if (details.isEmpty()) details = synthesize(supporting, sources);
+        if (cmd != null) details = mergeDetails(details, synthesize(buildUpstreamEvidence(cmd), buildUpstreamSources(cmd)));
+        base.setEvidenceDetails(details);
         return base;
     }
 
-    private List<String> buildUpstreamSupportingEvidence(AgentExecutionCommand command) {
-        List<String> evidence = new ArrayList<>();
-        if (command == null) {
-            return evidence;
-        }
-        if (command.getSessionContext() != null && !command.getSessionContext().isEmpty()) {
-            evidence.add("上游会话上下文已预加载: " + summarizeMap(command.getSessionContext(), 2));
-        }
-        if (command.getProfileSnapshot() != null && !command.getProfileSnapshot().isEmpty()) {
-            evidence.add("患者画像快照已预加载: " + summarizeMap(command.getProfileSnapshot(), 2));
-        }
-        if (command.getMemorySnapshot() != null) {
-            if (command.getMemorySnapshot().getShortTermMemories() != null
-                    && !command.getMemorySnapshot().getShortTermMemories().isEmpty()) {
-                evidence.add("短期记忆已预加载: "
-                        + summarizeList(command.getMemorySnapshot().getShortTermMemories(), 2));
+    private List<String> buildUpstreamEvidence(AgentExecutionCommand cmd) {
+        List<String> list = new ArrayList<>();
+        if (nonEmpty(cmd.getSessionContext())) list.add("上游会话上下文已预加载: " + sumMap(cmd.getSessionContext(), 2));
+        if (nonEmpty(cmd.getProfileSnapshot())) list.add("患者画像快照已预加载: " + sumMap(cmd.getProfileSnapshot(), 2));
+        if (cmd.getMemorySnapshot() != null) {
+            if (nonEmpty(cmd.getMemorySnapshot().getShortTermMemories())) {
+                list.add("短期记忆已预加载: " + sumList(cmd.getMemorySnapshot().getShortTermMemories(), 2));
             }
-            if (command.getMemorySnapshot().getLongTermMemories() != null
-                    && !command.getMemorySnapshot().getLongTermMemories().isEmpty()) {
-                evidence.add("长期记忆已预加载: "
-                        + summarizeList(command.getMemorySnapshot().getLongTermMemories(), 1));
+            if (nonEmpty(cmd.getMemorySnapshot().getLongTermMemories())) {
+                list.add("长期记忆已预加载: " + sumList(cmd.getMemorySnapshot().getLongTermMemories(), 1));
             }
         }
-        if (command.getTriggerDecision() != null && !command.getTriggerDecision().isEmpty()) {
-            evidence.add("上游触发决策已命中: " + summarizeMap(command.getTriggerDecision(), 2));
-        }
-        return evidence;
+        if (nonEmpty(cmd.getTriggerDecision())) list.add("上游触发决策已命中: " + sumMap(cmd.getTriggerDecision(), 2));
+        return list;
     }
 
-    private List<String> buildUpstreamEvidenceSources(AgentExecutionCommand command) {
-        List<String> sources = new ArrayList<>();
-        if (command == null) {
-            return sources;
-        }
-        if (command.getSessionContext() != null && !command.getSessionContext().isEmpty()) {
-            sources.add("AI_CHAT_SESSION_CONTEXT");
-        }
-        if (command.getProfileSnapshot() != null && !command.getProfileSnapshot().isEmpty()) {
-            sources.add("PROFILE_SNAPSHOT");
-        }
-        if (command.getMemorySnapshot() != null
-                && ((command.getMemorySnapshot().getShortTermMemories() != null
-                        && !command.getMemorySnapshot().getShortTermMemories().isEmpty())
-                || (command.getMemorySnapshot().getLongTermMemories() != null
-                        && !command.getMemorySnapshot().getLongTermMemories().isEmpty()))) {
-            sources.add("AI_CHAT_MEMORY");
-        }
-        if (command.getTriggerDecision() != null && !command.getTriggerDecision().isEmpty()) {
-            sources.add("TRIGGER_DECISION");
-        }
-        return sources;
+    private List<String> buildUpstreamSources(AgentExecutionCommand cmd) {
+        List<String> list = new ArrayList<>();
+        if (nonEmpty(cmd.getSessionContext())) list.add("AI_CHAT_SESSION_CONTEXT");
+        if (nonEmpty(cmd.getProfileSnapshot())) list.add("PROFILE_SNAPSHOT");
+        if (cmd.getMemorySnapshot() != null && (nonEmpty(cmd.getMemorySnapshot().getShortTermMemories())
+                || nonEmpty(cmd.getMemorySnapshot().getLongTermMemories()))) list.add("AI_CHAT_MEMORY");
+        if (nonEmpty(cmd.getTriggerDecision())) list.add("TRIGGER_DECISION");
+        return list;
     }
 
-    private List<String> mergeUnique(List<String> primary, List<String> additions) {
-        LinkedHashSet<String> merged = new LinkedHashSet<>(copyOrDefault(primary, List.of()));
-        if (additions != null) {
-            merged.addAll(additions.stream()
-                    .filter(Objects::nonNull)
-                    .filter(value -> !value.isBlank())
-                    .toList());
-        }
-        return new ArrayList<>(merged);
-    }
-
-    private List<StructuredEvidenceItem> copyEvidenceDetails(
-            List<StructuredEvidenceItem> primary,
-            List<StructuredEvidenceItem> fallback) {
-        List<StructuredEvidenceItem> source = primary != null && !primary.isEmpty() ? primary : fallback;
-        if (source == null || source.isEmpty()) {
-            return new ArrayList<>();
-        }
-        return source.stream()
-                .filter(Objects::nonNull)
-                .map(item -> StructuredEvidenceItem.builder()
-                        .summary(item.getSummary())
-                        .source(item.getSource())
-                        .evidenceType(item.getEvidenceType())
-                        .upstream(item.getUpstream())
-                        .title(item.getTitle())
-                        .snippet(item.getSnippet())
-                        .trustLevel(item.getTrustLevel())
-                        .score(item.getScore())
-                        .hitReason(item.getHitReason())
-                        .build())
-                .collect(Collectors.toCollection(ArrayList::new));
-    }
-
-    private List<StructuredEvidenceItem> buildUpstreamEvidenceDetails(AgentExecutionCommand command) {
-        return synthesizeEvidenceDetails(
-                buildUpstreamSupportingEvidence(command),
-                buildUpstreamEvidenceSources(command));
-    }
-
-    private List<StructuredEvidenceItem> synthesizeEvidenceDetails(
-            List<String> supportingEvidence,
-            List<String> evidenceSources) {
-        List<String> evidenceList = copyOrDefault(supportingEvidence, List.of());
-        List<String> sourceList = copyOrDefault(evidenceSources, List.of());
+    private List<StructuredEvidenceItem> synthesize(List<String> evidence, List<String> sources) {
+        List<String> evList = copyList(evidence, List.of()), srcList = copyList(sources, List.of());
         List<StructuredEvidenceItem> details = new ArrayList<>();
-
-        for (int i = 0; i < evidenceList.size(); i++) {
-            String summary = evidenceList.get(i);
-            if (summary == null || summary.isBlank()) {
-                continue;
-            }
-            String source = resolveEvidenceSource(sourceList, i);
-            details.add(StructuredEvidenceItem.builder()
-                    .summary(summary)
-                    .source(source)
-                    .evidenceType(isUpstreamSource(source) ? "UPSTREAM_CONTEXT" : "SUPPORTING_EVIDENCE")
-                    .upstream(isUpstreamSource(source))
-                    .build());
+        for (int i = 0; i < evList.size(); i++) {
+            String summary = evList.get(i);
+            if (summary == null || summary.isBlank()) continue;
+            String src = srcList.isEmpty() ? null : srcList.size() == 1 ? srcList.get(0) : i < srcList.size() ? srcList.get(i) : null;
+            boolean up = isUpstream(src);
+            details.add(StructuredEvidenceItem.builder().summary(summary).source(src)
+                    .evidenceType(up ? "UPSTREAM_CONTEXT" : "SUPPORTING_EVIDENCE").upstream(up).build());
         }
-
         if (details.isEmpty()) {
-            for (String source : sourceList) {
-                if (source == null || source.isBlank()) {
-                    continue;
-                }
-                details.add(StructuredEvidenceItem.builder()
-                        .summary("证据来源: " + source)
-                        .source(source)
-                        .evidenceType(isUpstreamSource(source) ? "UPSTREAM_CONTEXT" : "SOURCE_ONLY")
-                        .upstream(isUpstreamSource(source))
-                        .build());
+            for (String src : srcList) {
+                if (src == null || src.isBlank()) continue;
+                boolean up = isUpstream(src);
+                details.add(StructuredEvidenceItem.builder().summary("证据来源: " + src).source(src)
+                        .evidenceType(up ? "UPSTREAM_CONTEXT" : "SOURCE_ONLY").upstream(up).build());
             }
         }
         return details;
     }
 
-    private String resolveEvidenceSource(List<String> sources, int index) {
-        if (sources == null || sources.isEmpty()) {
-            return null;
-        }
-        if (sources.size() == 1) {
-            return sources.get(0);
-        }
-        if (index < sources.size()) {
-            return sources.get(index);
-        }
-        return null;
-    }
-
-    private boolean isUpstreamSource(String source) {
-        return source != null && UPSTREAM_EVIDENCE_SOURCES.contains(source);
-    }
-
-    private List<StructuredEvidenceItem> mergeEvidenceDetails(
-            List<StructuredEvidenceItem> primary,
-            List<StructuredEvidenceItem> additions) {
-        List<StructuredEvidenceItem> merged = copyEvidenceDetails(primary, List.of());
-        Set<String> identities = merged.stream()
-                .map(this::evidenceIdentity)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-        for (StructuredEvidenceItem item : copyEvidenceDetails(additions, List.of())) {
-            if (identities.add(evidenceIdentity(item))) {
-                merged.add(item);
-            }
-        }
+    private List<StructuredEvidenceItem> mergeDetails(List<StructuredEvidenceItem> base, List<StructuredEvidenceItem> add) {
+        List<StructuredEvidenceItem> merged = copyDetails(base, List.of());
+        Set<String> ids = merged.stream().map(this::evId).collect(Collectors.toCollection(LinkedHashSet::new));
+        for (StructuredEvidenceItem item : copyDetails(add, List.of())) if (ids.add(evId(item))) merged.add(item);
         return merged;
     }
 
-    private String evidenceIdentity(StructuredEvidenceItem item) {
-        if (item == null) {
-            return "";
-        }
-        return String.join("|",
-                defaultValue(item.getSummary(), ""),
-                defaultValue(item.getSource(), ""),
-                defaultValue(item.getEvidenceType(), ""));
+    private String evId(StructuredEvidenceItem i) {
+        return i == null ? "" : String.join("|", def(i.getSummary(), ""), def(i.getSource(), ""), def(i.getEvidenceType(), ""));
     }
 
-    private WorkbenchViewType resolveViewType(boolean needsHumanReview, DoctorAssistantPendingTaskPayload pendingTaskPayload) {
-        if (needsHumanReview && pendingTaskPayload != null) {
-            return WorkbenchViewType.APPROVAL;
-        }
-        if (needsHumanReview) {
-            return WorkbenchViewType.REVIEW;
-        }
-        return WorkbenchViewType.SUMMARY;
-    }
-
-    private List<WorkbenchAction> buildWorkbenchActions(
-            boolean needsHumanReview,
-            DoctorAssistantPendingTaskPayload pendingTaskPayload) {
+    private List<WorkbenchAction> buildWorkbenchActions(boolean needsReview, DoctorAssistantPendingTaskPayload pending) {
         List<WorkbenchAction> actions = new ArrayList<>();
-        if (needsHumanReview) {
-            actions.add(WorkbenchAction.builder()
-                    .actionType(WorkbenchActionType.APPROVE)
-                    .label("审批通过")
-                    .enabled(pendingTaskPayload != null)
-                    .requiresComment(false)
-                    .build());
-            actions.add(WorkbenchAction.builder()
-                    .actionType(WorkbenchActionType.REJECT)
-                    .label("驳回")
-                    .enabled(pendingTaskPayload != null)
-                    .requiresComment(true)
-                    .build());
-            actions.add(WorkbenchAction.builder()
-                    .actionType(WorkbenchActionType.REQUEST_INFO)
-                    .label("补充信息")
-                    .enabled(true)
-                    .requiresComment(true)
-                    .build());
+        if (needsReview) {
+            actions.add(WorkbenchAction.builder().actionType(WorkbenchActionType.APPROVE).label("审批通过").enabled(pending != null).requiresComment(false).build());
+            actions.add(WorkbenchAction.builder().actionType(WorkbenchActionType.REJECT).label("驳回").enabled(pending != null).requiresComment(true).build());
+            actions.add(WorkbenchAction.builder().actionType(WorkbenchActionType.REQUEST_INFO).label("补充信息").enabled(true).requiresComment(true).build());
         }
-        actions.add(WorkbenchAction.builder()
-                .actionType(WorkbenchActionType.RETRY)
-                .label("重新执行")
-                .enabled(true)
-                .requiresComment(false)
-                .build());
+        actions.add(WorkbenchAction.builder().actionType(WorkbenchActionType.RETRY).label("重新执行").enabled(true).requiresComment(false).build());
         return actions;
     }
 
-    private WorkbenchPendingTask toWorkbenchPendingTask(
-            DoctorAssistantPendingTaskPayload pendingTaskPayload,
-            String runId) {
-        if (pendingTaskPayload == null) {
-            return null;
-        }
-        return WorkbenchPendingTask.builder()
-                .approvalTaskId(String.valueOf(pendingTaskPayload.getPendingTaskId()))
-                .runId(runId)
-                .status(pendingTaskPayload.getStatus())
-                .title(pendingTaskPayload.getToolDescription())
-                .reason(pendingTaskPayload.getReason())
-                .expireAt(pendingTaskPayload.getExpireAt())
-                .build();
-    }
-
-    private Map<String, Object> buildViewData(StructuredTaskResult structuredResult) {
-        Map<String, Object> viewData = new LinkedHashMap<>();
-        viewData.put("inferenceEvidence", copyOrDefault(structuredResult.getInferences(), List.of()));
-        viewData.put("uncertainties", copyOrDefault(structuredResult.getUncertainties(), List.of()));
-        viewData.put("supportingEvidence", copyOrDefault(structuredResult.getSupportingEvidence(), List.of()));
-        viewData.put("evidenceDetails", toEvidenceDetails(structuredResult));
-        return viewData;
-    }
-
-    private Map<String, Object> buildExtensions(StructuredTaskResult structuredResult) {
-        Map<String, Object> extensions = new LinkedHashMap<>();
-        extensions.put("upstreamEvidenceSources",
-                filterEvidenceSources(structuredResult.getEvidenceSources(), true));
-        extensions.put("agentEvidenceSources",
-                filterEvidenceSources(structuredResult.getEvidenceSources(), false));
-        extensions.put("evidenceDetails", toEvidenceDetails(structuredResult));
-        return extensions;
-    }
-
-    private List<EvidenceDetail> toEvidenceDetails(StructuredTaskResult structuredResult) {
-        List<StructuredEvidenceItem> items = copyEvidenceDetails(
-                structuredResult.getEvidenceDetails(),
-                synthesizeEvidenceDetails(structuredResult.getSupportingEvidence(), structuredResult.getEvidenceSources()));
-        return items.stream()
-                .map(item -> EvidenceDetail.builder()
-                        .summary(item.getSummary())
-                        .source(item.getSource())
-                        .evidenceType(item.getEvidenceType())
-                        .upstream(item.getUpstream())
-                        .title(item.getTitle())
-                        .snippet(item.getSnippet())
-                        .trustLevel(item.getTrustLevel())
-                        .score(item.getScore())
-                        .hitReason(item.getHitReason())
-                        .build())
+    private List<EvidenceDetail> toEvidenceDetails(StructuredTaskResult res) {
+        return copyDetails(res.getEvidenceDetails(), synthesize(res.getSupportingEvidence(), res.getEvidenceSources())).stream()
+                .map(i -> EvidenceDetail.builder().summary(i.getSummary()).source(i.getSource()).evidenceType(i.getEvidenceType())
+                        .upstream(i.getUpstream()).title(i.getTitle()).snippet(i.getSnippet()).trustLevel(i.getTrustLevel())
+                        .score(i.getScore()).hitReason(i.getHitReason()).build())
                 .collect(Collectors.toCollection(ArrayList::new));
     }
 
-    private List<PatientVisibleEvidence> copyPatientVisibleEvidence(List<PatientVisibleEvidence> source) {
-        if (source == null || source.isEmpty()) {
-            return new ArrayList<>();
-        }
-        return source.stream()
-                .filter(Objects::nonNull)
-                .map(item -> PatientVisibleEvidence.builder()
-                        .title(item.getTitle())
-                        .summary(item.getSummary())
-                        .source(item.getSource())
-                        .trustLevel(item.getTrustLevel())
-                        .build())
+    private List<StructuredEvidenceItem> copyDetails(List<StructuredEvidenceItem> primary, List<StructuredEvidenceItem> fb) {
+        List<StructuredEvidenceItem> src = primary != null && !primary.isEmpty() ? primary : fb;
+        return src == null || src.isEmpty() ? new ArrayList<>() : src.stream().filter(Objects::nonNull)
+                .map(i -> StructuredEvidenceItem.builder().summary(i.getSummary()).source(i.getSource())
+                        .evidenceType(i.getEvidenceType()).upstream(i.getUpstream()).title(i.getTitle()).snippet(i.getSnippet())
+                        .trustLevel(i.getTrustLevel()).score(i.getScore()).hitReason(i.getHitReason()).build())
                 .collect(Collectors.toCollection(ArrayList::new));
     }
 
-    private List<String> filterEvidenceSources(List<String> evidenceSources, boolean upstream) {
-        return copyOrDefault(evidenceSources, List.of()).stream()
-                .filter(source -> upstream == UPSTREAM_EVIDENCE_SOURCES.contains(source))
-                .collect(Collectors.toCollection(ArrayList::new));
+    private List<String> filterSources(List<String> sources, boolean up) {
+        return copyList(sources, List.of()).stream().filter(s -> up == isUpstream(s)).collect(Collectors.toCollection(ArrayList::new));
     }
 
-    private String summarizeMap(java.util.Map<String, Object> source, int maxEntries) {
-        return source.entrySet().stream()
-                .limit(Math.max(1, maxEntries))
-                .map(entry -> entry.getKey() + "=" + String.valueOf(entry.getValue()))
-                .collect(Collectors.joining(", "));
+    private List<String> copyList(List<String> primary, List<String> fb) {
+        List<String> src = primary != null && !primary.isEmpty() ? primary : fb;
+        return new ArrayList<>(src == null ? List.of() : src);
     }
 
-    private String summarizeList(List<?> source, int maxItems) {
-        return source.stream()
-                .limit(Math.max(1, maxItems))
-                .map(String::valueOf)
-                .collect(Collectors.joining(" | "));
+    private List<String> mergeUnique(List<String> base, List<String> add) {
+        Set<String> set = new LinkedHashSet<>(copyList(base, List.of()));
+        if (add != null) add.stream().filter(Objects::nonNull).filter(v -> !v.isBlank()).forEach(set::add);
+        return new ArrayList<>(set);
     }
+
+    private String sumMap(Map<String, Object> src, int max) {
+        return src.entrySet().stream().limit(Math.max(1, max)).map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining(", "));
+    }
+
+    private String sumList(List<?> src, int max) {
+        return src.stream().limit(Math.max(1, max)).map(String::valueOf).collect(Collectors.joining(" | "));
+    }
+
+    private static boolean isUpstream(String src) { return src != null && UPSTREAM_SOURCES.contains(src); }
+    private static boolean nonEmpty(Map<?, ?> m) { return m != null && !m.isEmpty(); }
+    private static boolean nonEmpty(List<?> l) { return l != null && !l.isEmpty(); }
+    private static String def(String v, String fb) { return v == null || v.isBlank() ? fb : v; }
 }

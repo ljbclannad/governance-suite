@@ -7,15 +7,11 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-/**
- * 配额统计
- */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class QuotaStatistics {
-
     private String customerId;
     private LocalDateTime startTime;
     private LocalDateTime endTime;

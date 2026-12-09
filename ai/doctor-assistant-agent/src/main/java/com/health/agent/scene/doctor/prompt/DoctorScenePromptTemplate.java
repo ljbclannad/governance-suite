@@ -4,20 +4,14 @@ import com.alibaba.fastjson2.JSON;
 import com.health.agent.engine.subagent.AgentSubAgent;
 import com.health.agent.tool.Tool;
 import com.lx.governance.agentplatform.model.ToolDescriptor;
-import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.stereotype.Component;
 
-/**
- * 医生减重场景 Prompt 模板中心。
- */
 @Component
 public class DoctorScenePromptTemplate {
-
-    public String buildSystemPrompt(List<ToolDescriptor> availableTools) {
-        return String.format("""
+    private static final String SYSTEM_TEMPLATE = """
             你是一位资深健康管理医生的AI助手Agent。你的任务是通过多步推理和工具调用，帮助医生分析患者情况。
 
             ## 输出协议
@@ -83,16 +77,18 @@ public class DoctorScenePromptTemplate {
             8. **解释推理**：thinking 中保留必要推理，但不要输出无关废话
 
             现在开始执行任务。
-            """, formatToolDescriptors(availableTools));
+            """;
+
+    public String buildSystemPrompt(List<ToolDescriptor> availableTools) {
+        String tools = availableTools.stream().map(t -> "### %s\n描述: %s\n风险等级: %s\n参数定义: %s\n".formatted(
+                t.getToolName(), t.getDescription(), t.getRiskLevel(), JSON.toJSONString(t.getInputSchema())))
+                .collect(Collectors.joining("\n"));
+        return SYSTEM_TEMPLATE.formatted(tools);
     }
 
     public String buildSubAgentSystemPrompt(AgentSubAgent subAgent, List<ToolDescriptor> availableTools) {
-        Set<String> visibleToolNames = availableTools.stream()
-                .map(ToolDescriptor::getToolName)
-                .collect(Collectors.toSet());
-        List<String> visiblePreferredTools = subAgent.preferredToolNames().stream()
-                .filter(visibleToolNames::contains)
-                .toList();
+        Set<String> visible = availableTools.stream().map(ToolDescriptor::getToolName).collect(Collectors.toSet());
+        List<String> preferred = subAgent.preferredToolNames().stream().filter(visible::contains).toList();
         return buildSystemPrompt(availableTools) + """
 
             ## 当前子代理角色
@@ -103,43 +99,13 @@ public class DoctorScenePromptTemplate {
 
             你仍然必须遵守上方的 JSON 协议与安全约束，但应优先按照当前角色职责行动。
             当首选工具已足以完成当前步骤时，优先使用这些工具；只有在首选工具无法补齐关键证据时，再考虑其他工具。
-            """.formatted(
-                subAgent.name(),
-                subAgent.responsibility(),
-                formatPreferredTools(visiblePreferredTools));
+            """.formatted(subAgent.name(), subAgent.responsibility(),
+                preferred.isEmpty() ? "无固定偏好" : String.join(", ", preferred));
     }
 
     public List<ToolDescriptor> fromTools(List<Tool> availableTools) {
-        return availableTools.stream()
-                .map(tool -> ToolDescriptor.builder()
-                        .toolName(tool.getName())
-                        .description(tool.getDescription())
-                        .riskLevel(tool.getRiskLevel() != null ? tool.getRiskLevel().name() : "UNKNOWN")
-                        .inputSchema(tool.getInputSchema())
-                        .build())
-                .toList();
-    }
-
-    private String formatToolDescriptors(List<ToolDescriptor> tools) {
-        return tools.stream()
-                .map(tool -> String.format("""
-                    ### %s
-                    描述: %s
-                    风险等级: %s
-                    参数定义: %s
-                    """,
-                    tool.getToolName(),
-                    tool.getDescription(),
-                    tool.getRiskLevel(),
-                    JSON.toJSONString(tool.getInputSchema())
-                ))
-                .collect(Collectors.joining("\n"));
-    }
-
-    private String formatPreferredTools(List<String> toolNames) {
-        if (toolNames == null || toolNames.isEmpty()) {
-            return "无固定偏好";
-        }
-        return String.join(", ", toolNames);
+        return availableTools.stream().map(t -> ToolDescriptor.builder().toolName(t.getName()).description(t.getDescription())
+                .riskLevel(t.getRiskLevel() != null ? t.getRiskLevel().name() : "UNKNOWN")
+                .inputSchema(t.getInputSchema()).build()).toList();
     }
 }

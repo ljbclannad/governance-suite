@@ -1,16 +1,13 @@
 package com.health.agent.dto.kb;
 
-import java.util.List;
-
 import lombok.Data;
+
+import java.util.List;
 
 @Data
 public class KbSearchResponse {
-
     private Boolean success;
-    private String retrievalStatus;
-    private String backend;
-    private String degradedReason;
+    private String retrievalStatus, backend, degradedReason;
     private List<KbSearchResult> results;
     private Integer totalCount;
 }

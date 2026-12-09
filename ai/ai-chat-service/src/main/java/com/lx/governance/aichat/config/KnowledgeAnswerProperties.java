@@ -1,13 +1,10 @@
 package com.lx.governance.aichat.config;
-
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
-
-/** 患者知识回答独立预算，包含固定指令、历史、问题、证据及输出预留。 */
 @Data
 @Component
 @Validated

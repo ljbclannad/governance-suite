@@ -2,8 +2,8 @@ package com.lx.governance.aichat.metrics;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.function.ToDoubleFunction;
 
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.stereotype.Component;
@@ -17,7 +17,6 @@ public class AiAsyncExecutorMetrics {
 
     private final MeterRegistry meterRegistry;
     private final Set<String> boundExecutors = ConcurrentHashMap.newKeySet();
-    private final ConcurrentMap<String, Counter> rejectedCounters = new ConcurrentHashMap<>();
 
     public AiAsyncExecutorMetrics(MeterRegistry meterRegistry) {
         this.meterRegistry = meterRegistry;
@@ -27,42 +26,28 @@ public class AiAsyncExecutorMetrics {
         if (executorName == null || executorName.isBlank() || executor == null || !boundExecutors.add(executorName)) {
             return;
         }
-
         ThreadPoolExecutor delegate = executor.getThreadPoolExecutor();
         if (delegate == null) {
             return;
         }
+        gauge("ai.executor.active", "Active thread count by executor", executorName, delegate, ThreadPoolExecutor::getActiveCount);
+        gauge("ai.executor.pool.size", "Current pool size by executor", executorName, delegate, ThreadPoolExecutor::getPoolSize);
+        gauge("ai.executor.max.pool.size", "Maximum pool size by executor", executorName, delegate, ThreadPoolExecutor::getMaximumPoolSize);
+        gauge("ai.executor.queue.size", "Queue size by executor", executorName, delegate, e -> e.getQueue().size());
+        gauge("ai.executor.queue.remaining", "Remaining queue capacity by executor", executorName, delegate, e -> e.getQueue().remainingCapacity());
+    }
 
-        Gauge.builder("ai.executor.active", delegate, ThreadPoolExecutor::getActiveCount)
-                .description("Active thread count by executor")
-                .tag("executor", executorName)
-                .register(meterRegistry);
-        Gauge.builder("ai.executor.pool.size", delegate, ThreadPoolExecutor::getPoolSize)
-                .description("Current pool size by executor")
-                .tag("executor", executorName)
-                .register(meterRegistry);
-        Gauge.builder("ai.executor.max.pool.size", delegate, ThreadPoolExecutor::getMaximumPoolSize)
-                .description("Maximum pool size by executor")
-                .tag("executor", executorName)
-                .register(meterRegistry);
-        Gauge.builder("ai.executor.queue.size", delegate, threadPoolExecutor -> threadPoolExecutor.getQueue().size())
-                .description("Queue size by executor")
-                .tag("executor", executorName)
-                .register(meterRegistry);
-        Gauge.builder("ai.executor.queue.remaining", delegate,
-                threadPoolExecutor -> threadPoolExecutor.getQueue().remainingCapacity())
-                .description("Remaining queue capacity by executor")
-                .tag("executor", executorName)
-                .register(meterRegistry);
+    private void gauge(String name, String desc, String executorName, ThreadPoolExecutor delegate,
+                       ToDoubleFunction<ThreadPoolExecutor> fn) {
+        Gauge.builder(name, delegate, fn).description(desc).tag("executor", executorName).register(meterRegistry);
     }
 
     public void recordRejected(String executorName) {
-        String safeExecutorName = executorName == null || executorName.isBlank() ? "unknown" : executorName;
-        rejectedCounters.computeIfAbsent(safeExecutorName,
-                key -> Counter.builder("ai.executor.rejected")
-                        .description("Rejected executor submissions by executor")
-                        .tag("executor", safeExecutorName)
-                        .register(meterRegistry))
+        String safe = executorName == null || executorName.isBlank() ? "unknown" : executorName;
+        Counter.builder("ai.executor.rejected")
+                .description("Rejected executor submissions by executor")
+                .tag("executor", safe)
+                .register(meterRegistry)
                 .increment();
     }
 }

@@ -14,44 +14,28 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
-/**
- * Agent 审计服务
- */
 @Service
 public class AgentAuditService {
-
     @Autowired
     private AgentExecutionLogMapper executionLogMapper;
 
     public void recordPendingTaskCreated(PendingTask task, String goal) {
-        AgentExecutionLog log = new AgentExecutionLog();
-        log.setSessionId(task.getAgentSessionId());
+        AgentExecutionLog log = base(task.getAgentSessionId(), task.getCustomerId(), task.getDoctorId(), goal, "PENDING_APPROVAL");
         log.setPendingTaskId(task.getId());
-        log.setCustomerId(task.getCustomerId());
-        log.setDoctorId(task.getDoctorId());
-        log.setGoal(goal);
-        log.setResultStatus("PENDING_APPROVAL");
         log.setToolName(task.getToolName());
         log.setToolInputJson(task.getInputJson());
         log.setApprovalStatus(task.getStatus());
         log.setErrorMessage(task.getReason());
-        log.setCreatedAt(LocalDateTime.now());
         executionLogMapper.insert(log);
     }
 
     public void recordTaskReview(Long taskId, String approvalStatus, String reviewComment) {
-        LambdaQueryWrapper<AgentExecutionLog> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(AgentExecutionLog::getPendingTaskId, taskId)
-            .orderByDesc(AgentExecutionLog::getCreatedAt)
-            .last("LIMIT 1");
-
-        List<AgentExecutionLog> logs = executionLogMapper.selectList(wrapper);
-        if (logs.isEmpty()) {
-            return;
-        }
-
+        List<AgentExecutionLog> logs = executionLogMapper.selectList(new LambdaQueryWrapper<AgentExecutionLog>()
+                .eq(AgentExecutionLog::getPendingTaskId, taskId).orderByDesc(AgentExecutionLog::getCreatedAt).last("LIMIT 1"));
+        if (logs.isEmpty()) return;
         AgentExecutionLog log = logs.get(0);
         log.setApprovalStatus(approvalStatus);
         log.setReviewComment(reviewComment);
@@ -59,130 +43,69 @@ public class AgentAuditService {
         executionLogMapper.updateById(log);
     }
 
-    public void recordToolExecution(
-        String sessionId,
-        String customerId,
-        String doctorId,
-        String goal,
-        String toolName,
-        String toolInputJson,
-        String toolOutputJson,
-        String approvalStatus,
-        String resultStatus
-    ) {
-        AgentExecutionLog log = new AgentExecutionLog();
-        log.setSessionId(sessionId);
-        log.setCustomerId(customerId);
-        log.setDoctorId(doctorId);
-        log.setGoal(goal);
+    public void recordToolExecution(String sessionId, String customerId, String doctorId, String goal,
+                                    String toolName, String toolInputJson, String toolOutputJson,
+                                    String approvalStatus, String resultStatus) {
+        AgentExecutionLog log = base(sessionId, customerId, doctorId, goal, resultStatus);
         log.setToolName(toolName);
         log.setToolInputJson(toolInputJson);
         log.setToolOutputJson(toolOutputJson);
         log.setApprovalStatus(approvalStatus);
-        log.setResultStatus(resultStatus);
-        log.setCreatedAt(LocalDateTime.now());
         executionLogMapper.insert(log);
     }
 
-    public void recordSessionResult(
-        String sessionId,
-        String customerId,
-        String doctorId,
-        String goal,
-        AgentResult result,
-        int totalSteps,
-        long latencyMs
-    ) {
-        AgentExecutionLog log = new AgentExecutionLog();
-        log.setSessionId(sessionId);
-        log.setCustomerId(customerId);
-        log.setDoctorId(doctorId);
-        log.setGoal(goal);
+    public void recordSessionResult(String sessionId, String customerId, String doctorId, String goal,
+                                    AgentResult result, int totalSteps, long latencyMs) {
+        AgentExecutionLog log = base(sessionId, customerId, doctorId, goal, result.getStatus().name());
         log.setTotalSteps(totalSteps);
         log.setLatencyMs(latencyMs);
-        log.setResultStatus(result.getStatus().name());
         log.setFinalAnswer(result.getFinalAnswer());
         log.setErrorMessage(result.getErrorMessage());
         log.setExecutionHistoryJson(JSON.toJSONString(result.getExecutionHistory()));
-        log.setCreatedAt(LocalDateTime.now());
         executionLogMapper.insert(log);
     }
 
-    public void recordSafetyBlock(
-        String sessionId,
-        String customerId,
-        String doctorId,
-        String goal,
-        String category,
-        String message,
-        String evidenceJson
-    ) {
-        AgentExecutionLog log = new AgentExecutionLog();
-        log.setSessionId(sessionId);
-        log.setCustomerId(customerId);
-        log.setDoctorId(doctorId);
-        log.setGoal(goal);
-        log.setResultStatus("SAFETY_BLOCK");
+    public void recordSafetyBlock(String sessionId, String customerId, String doctorId, String goal,
+                                  String category, String message, String evidenceJson) {
+        AgentExecutionLog log = base(sessionId, customerId, doctorId, goal, "SAFETY_BLOCK");
         log.setToolName("medical_safety_rule");
         log.setToolInputJson(evidenceJson);
         log.setApprovalStatus(category);
         log.setErrorMessage(message);
-        log.setCreatedAt(LocalDateTime.now());
         executionLogMapper.insert(log);
     }
 
-    public void recordResumeContextUpdate(
-        String sessionId,
-        String customerId,
-        String doctorId,
-        String goal,
-        String toolName,
-        Map<String, Object> beforeSlots,
-        Map<String, Object> afterSlots
-    ) {
+    public void recordResumeContextUpdate(String sessionId, String customerId, String doctorId, String goal,
+                                          String toolName, Map<String, Object> beforeSlots, Map<String, Object> afterSlots) {
+        AgentExecutionLog log = base(sessionId, customerId, doctorId, goal, "RESUME_CONTEXT_UPDATED");
+        log.setToolName(toolName);
+        log.setToolInputJson(JSON.toJSONString(beforeSlots));
+        log.setToolOutputJson(JSON.toJSONString(afterSlots));
+        log.setErrorMessage(buildSlotDeltaSummary(beforeSlots, afterSlots));
+        executionLogMapper.insert(log);
+    }
+
+    private AgentExecutionLog base(String sessionId, String customerId, String doctorId, String goal, String status) {
         AgentExecutionLog log = new AgentExecutionLog();
         log.setSessionId(sessionId);
         log.setCustomerId(customerId);
         log.setDoctorId(doctorId);
         log.setGoal(goal);
-        log.setResultStatus("RESUME_CONTEXT_UPDATED");
-        log.setToolName(toolName);
-        log.setToolInputJson(JSON.toJSONString(beforeSlots));
-        log.setToolOutputJson(JSON.toJSONString(afterSlots));
-        log.setErrorMessage(buildSlotDeltaSummary(beforeSlots, afterSlots));
+        log.setResultStatus(status);
         log.setCreatedAt(LocalDateTime.now());
-        executionLogMapper.insert(log);
+        return log;
     }
 
     private String buildSlotDeltaSummary(Map<String, Object> beforeSlots, Map<String, Object> afterSlots) {
         Set<String> before = beforeSlots == null ? Set.of() : beforeSlots.keySet();
         Set<String> after = afterSlots == null ? Set.of() : afterSlots.keySet();
-
-        List<String> added = new ArrayList<>();
-        for (String slot : after) {
-            if (!before.contains(slot)) {
-                added.add(slot);
-            }
-        }
-
-        List<String> removed = new ArrayList<>();
-        for (String slot : before) {
-            if (!after.contains(slot)) {
-                removed.add(slot);
-            }
-        }
-
+        List<String> added = after.stream().filter(s -> !before.contains(s)).toList();
+        List<String> removed = before.stream().filter(s -> !after.contains(s)).toList();
         Set<String> shared = new LinkedHashSet<>(before);
         shared.retainAll(after);
-        List<String> changed = new ArrayList<>();
-        for (String slot : shared) {
-            Object beforeValue = beforeSlots != null ? beforeSlots.get(slot) : null;
-            Object afterValue = afterSlots != null ? afterSlots.get(slot) : null;
-            if (!java.util.Objects.equals(beforeValue, afterValue)) {
-                changed.add(slot);
-            }
-        }
-
+        List<String> changed = shared.stream()
+                .filter(s -> !Objects.equals(beforeSlots != null ? beforeSlots.get(s) : null, afterSlots != null ? afterSlots.get(s) : null))
+                .toList();
         return "added=" + added + ", removed=" + removed + ", changed=" + changed;
     }
 }

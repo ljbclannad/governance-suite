@@ -22,7 +22,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 
-/** 用户链路只构造有限快照；回放查询及上报在独立有界线程池运行。 */
 @Service
 public class ChatEvaluationCollector {
     private final EvaluationCaptureProperties properties;
@@ -32,29 +31,29 @@ public class ChatEvaluationCollector {
     private final Executor executor;
 
     @Autowired
-    public ChatEvaluationCollector(EvaluationCaptureProperties properties, ObjectMapper mapper,
-                                   EvaluationCaptureTransport transport, MeterRegistry metrics) {
-        this(properties, mapper, transport, metrics, new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
-                new ArrayBlockingQueue<>(Math.max(1, properties.getQueueCapacity())), task -> {
-                    Thread thread = new Thread(task, "evaluation-capture");
-                    thread.setDaemon(true);
-                    return thread;
+    public ChatEvaluationCollector(EvaluationCaptureProperties p, ObjectMapper mapper,
+            EvaluationCaptureTransport transport, MeterRegistry metrics) {
+        this(p, mapper, transport, metrics, new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(Math.max(1, p.getQueueCapacity())), r -> {
+                    Thread t = new Thread(r, "evaluation-capture");
+                    t.setDaemon(true);
+                    return t;
                 }, new ThreadPoolExecutor.AbortPolicy()));
     }
 
     ChatEvaluationCollector(EvaluationCaptureProperties properties, ObjectMapper mapper,
-                            EvaluationCaptureTransport transport, MeterRegistry metrics, Executor executor) {
+            EvaluationCaptureTransport transport, MeterRegistry metrics, Executor executor) {
         this.properties = properties;
         this.mapper = mapper;
         this.transport = transport;
         this.metrics = metrics;
         this.executor = executor;
         if (properties.isEnabled()) {
-            if (properties.getHashKey().length() < 16 || properties.getTimeoutMs() < 100
-                    || properties.getTimeoutMs() > 10000 || properties.getMaxAttempts() < 1
-                    || properties.getMaxAttempts() > 3 || properties.getMaxTextLength() < 100
-                    || properties.getMaxPayloadBytes() < 1024 || properties.getMaxPayloadBytes() > 1048576
-                    || properties.getQueueCapacity() < 1 || properties.getQueueCapacity() > 1024) {
+            if (properties.getHashKey().length() < 16 || properties.getTimeoutMs() < 100 || properties.getTimeoutMs() > 10000
+                    || properties.getMaxAttempts() < 1 || properties.getMaxAttempts() > 3
+                    || properties.getMaxTextLength() < 100 || properties.getMaxPayloadBytes() < 1024
+                    || properties.getMaxPayloadBytes() > 1048576 || properties.getQueueCapacity() < 1
+                    || properties.getQueueCapacity() > 1024) {
                 throw new IllegalArgumentException("评测采集配置无效：需要至少16字符摘要密钥，并配置有限超时、重试、队列及载荷大小");
             }
             validateBase(properties.getBaseUrl());
@@ -65,112 +64,98 @@ public class ChatEvaluationCollector {
     public void begin(ChatRequest request) {
         try {
             request.setEvaluationCaptureContext(null);
-            if (!properties.isEnabled() || request.getEvaluation() == null) { return; }
-            EvaluationBinding binding = request.getEvaluation();
-            if (!validId(binding.batchId()) || !validId(binding.caseId()) || binding.trial() < 1 || binding.trial() > 10) {
-                count("invalid_binding"); return;
-            }
+            if (!properties.isEnabled() || request.getEvaluation() == null) return;
+            EvaluationBinding b = request.getEvaluation();
+            if (!validId(b.batchId()) || !validId(b.caseId()) || b.trial() < 1 || b.trial() > 10) { count("invalid_binding"); return; }
             CaptureSanitizer sanitizer = new CaptureSanitizer(mapper, properties, request);
-            ObjectNode input = mapper.createObjectNode().put("message", sanitizer.text(request.getMessage()));
             ObjectNode output = mapper.createObjectNode();
             output.putObject("capture").put("inputTruncated", sanitizer.truncated());
-            request.setEvaluationCaptureContext(new EvaluationCaptureContext(binding, input, output));
+            request.setEvaluationCaptureContext(new EvaluationCaptureContext(b,
+                    mapper.createObjectNode().put("message", sanitizer.text(request.getMessage())), output));
             count("started");
         } catch (Exception ignored) { count("snapshot_failed"); }
     }
 
-    public void context(ChatRequest request, SessionContext context, TaskTriggerDecision decision) {
-        snapshot(request, capture -> {
-            capture.output.set("context", select(mapper.valueToTree(context), "userIntent", "complexity",
+    public void context(ChatRequest req, SessionContext ctx, TaskTriggerDecision decision) {
+        snapshot(req, c -> {
+            c.output.set("context", select(mapper.valueToTree(ctx), "userIntent", "complexity",
                     "conversationPhase", "messageCount", "contextVersion", "currentTopic", "pendingQuestions", "recentSummaries"));
-            capture.output.set("routing", mapper.valueToTree(decision));
+            c.output.set("routing", mapper.valueToTree(decision));
         });
     }
 
-    public void agent(ChatRequest request, DoctorAssistantTaskResponse response) {
-        if (response == null) { return; }
-        snapshot(request, capture -> {
-            capture.runId = response.getTraceContext() == null ? null : response.getTraceContext().getRunId();
-            capture.output.set("agentResponse", select(mapper.valueToTree(response), "status", "taskType",
-                    "patientSafeReply", "patientVisibleEvidence", "structuredResult", "executionPath",
-                    "agentExecutionStatus", "fallbackReason", "needsHumanReview"));
+    public void agent(ChatRequest req, DoctorAssistantTaskResponse res) {
+        if (res == null) return;
+        snapshot(req, c -> {
+            c.runId = res.getTraceContext() == null ? null : res.getTraceContext().getRunId();
+            c.output.set("agentResponse", select(mapper.valueToTree(res), "status", "taskType", "patientSafeReply",
+                    "patientVisibleEvidence", "structuredResult", "executionPath", "agentExecutionStatus", "fallbackReason", "needsHumanReview"));
         });
     }
 
-    /** 流式网关已解析的 result 状态事件，不改变交付给客户端的事件。 */
-    public void event(ChatRequest request, StreamEvent event) {
-        if (event == null || event.getType() != StreamEvent.EventType.STATUS) { return; }
-        if (event.getEvaluationTaskResponse() != null) {
-            agent(request, event.getEvaluationTaskResponse());
-            return;
-        }
-        if (event.getDetails() == null) { return; }
-        snapshot(request, capture -> {
+    public void event(ChatRequest req, StreamEvent event) {
+        if (event == null || event.getType() != StreamEvent.EventType.STATUS) return;
+        if (event.getEvaluationTaskResponse() != null) { agent(req, event.getEvaluationTaskResponse()); return; }
+        if (event.getDetails() == null) return;
+        snapshot(req, c -> {
             JsonNode details = mapper.valueToTree(event.getDetails());
-            if (details.path("runId").isTextual()) { capture.runId = details.path("runId").asText(); }
+            if (details.path("runId").isTextual()) c.runId = details.path("runId").asText();
             if ("result".equals(event.getStage())) {
-                ObjectNode response = select(details, "executionPath", "needsHumanReview", "fallbackReason", "patientVisibleEvidence");
-                if (details.has("taskStatus")) { response.set("status", details.get("taskStatus")); }
-                capture.output.set("agentResponse", response);
+                ObjectNode res = select(details, "executionPath", "needsHumanReview", "fallbackReason", "patientVisibleEvidence");
+                if (details.has("taskStatus")) res.set("status", details.get("taskStatus"));
+                c.output.set("agentResponse", res);
             }
         });
     }
 
-    public void complete(ChatRequest request, ChatResponse response, Throwable error) {
+    public void complete(ChatRequest req, ChatResponse res, Throwable err) {
         try {
-            String failure = error != null || response == null || !Boolean.TRUE.equals(response.getSuccess()) ? "CHAT_FAILED" : null;
-            finish(request, select(mapper.valueToTree(response), "success", "message", "patientVisibleEvidence"), null, failure, "SYNC");
+            String failure = err != null || res == null || !Boolean.TRUE.equals(res.getSuccess()) ? "CHAT_FAILED" : null;
+            finish(req, select(mapper.valueToTree(res), "success", "message", "patientVisibleEvidence"), null, failure, "SYNC");
         } catch (Exception ignored) { count("snapshot_failed"); }
     }
 
-    public void completeStream(ChatRequest request, StreamResponseAccumulator accumulator, String signal) {
+    public void completeStream(ChatRequest req, StreamResponseAccumulator acc, String signal) {
         try {
-            String error = "cancel".equalsIgnoreCase(signal) ? "STREAM_CANCELLED"
-                    : accumulator.hasError() ? "STREAM_FAILED" : !accumulator.isCompleted() ? "STREAM_INCOMPLETE" : null;
-            ObjectNode response = mapper.createObjectNode().put("success", error == null).put("message", accumulator.getFullContent());
-            Long tokens = accumulator.getTokenUsage() == null || accumulator.getTokenUsage().getTotalTokens() == null
-                    ? null : accumulator.getTokenUsage().getTotalTokens().longValue();
-            finish(request, response, tokens, error, "STREAM");
+            String err = "cancel".equalsIgnoreCase(signal) ? "STREAM_CANCELLED"
+                    : acc.hasError() ? "STREAM_FAILED" : !acc.isCompleted() ? "STREAM_INCOMPLETE" : null;
+            ObjectNode res = mapper.createObjectNode().put("success", err == null).put("message", acc.getFullContent());
+            Long tokens = acc.getTokenUsage() == null || acc.getTokenUsage().getTotalTokens() == null
+                    ? null : acc.getTokenUsage().getTotalTokens().longValue();
+            finish(req, res, tokens, err, "STREAM");
         } catch (Exception ignored) { count("snapshot_failed"); }
     }
 
     private void finish(ChatRequest request, JsonNode response, Long tokens, String error, String mode) {
-        EvaluationCaptureContext capture = request.getEvaluationCaptureContext();
-        if (capture == null || !capture.completed.compareAndSet(false, true)) { return; }
+        EvaluationCaptureContext cap = request.getEvaluationCaptureContext();
+        if (cap == null || !cap.completed.compareAndSet(false, true)) return;
         CaptureSanitizer sanitizer = new CaptureSanitizer(mapper, properties, request);
         ObjectNode output;
         String runId;
-        synchronized (capture) {
-            output = capture.output.deepCopy();
-            runId = capture.runId;
-        }
+        synchronized (cap) { output = cap.output.deepCopy(); runId = cap.runId; }
         output.set("response", response);
-        ObjectNode metadata = (ObjectNode) output.get("capture");
-        metadata.put("mode", mode).put("requestIdHash", sanitizer.hash(request.getRequestId()))
+        ObjectNode meta = (ObjectNode) output.get("capture");
+        meta.put("mode", mode).put("requestIdHash", sanitizer.hash(request.getRequestId()))
                 .put("conversationIdHash", sanitizer.hash(request.getConversationId()))
                 .put("runIdHash", sanitizer.hash(runId));
-        // 保留关联摘要字段名，不重复对它们做 ID 脱敏。
         ObjectNode sanitized = (ObjectNode) sanitizer.tree(output);
-        if (sanitizer.truncated() || metadata.path("inputTruncated").asBoolean()) { error = "CAPTURE_TRUNCATED"; }
-        ObjectNode observation = mapper.createObjectNode().put("captureId", capture.captureId)
-                .put("caseId", capture.binding.caseId()).put("trial", capture.binding.trial())
-                .put("latencyMs", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - capture.startedNanos));
-        observation.set("input", capture.input.deepCopy());
-        observation.set("output", sanitized);
-        if (tokens == null || tokens < 0) { observation.putNull("totalTokens"); } else { observation.put("totalTokens", tokens); }
-        observation.put("error", error);
-        String capturedRunId = runId;
-        try {
-            executor.execute(() -> deliver(capture.binding.batchId(), capturedRunId, observation, sanitizer));
-            count("queued");
-        } catch (Exception ignored) { count("queue_rejected"); }
+        if (sanitizer.truncated() || meta.path("inputTruncated").asBoolean()) error = "CAPTURE_TRUNCATED";
+        ObjectNode obs = mapper.createObjectNode().put("captureId", cap.captureId)
+                .put("caseId", cap.binding.caseId()).put("trial", cap.binding.trial())
+                .put("latencyMs", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - cap.startedNanos));
+        obs.set("input", cap.input.deepCopy());
+        obs.set("output", sanitized);
+        if (tokens == null || tokens < 0) obs.putNull("totalTokens"); else obs.put("totalTokens", tokens);
+        obs.put("error", error);
+        try { executor.execute(() -> deliver(cap.binding.batchId(), runId, obs, sanitizer)); count("queued"); }
+        catch (Exception ignored) { count("queue_rejected"); }
     }
 
-    private void deliver(String batchId, String runId, ObjectNode observation, CaptureSanitizer sanitizer) {
+    private void deliver(String batchId, String runId, ObjectNode obs, CaptureSanitizer sanitizer) {
         try {
-            ObjectNode output = (ObjectNode) observation.get("output");
-            ObjectNode metadata = (ObjectNode) output.get("capture");
-            metadata.put("replayStatus", "NOT_AVAILABLE");
+            ObjectNode output = (ObjectNode) obs.get("output");
+            ObjectNode meta = (ObjectNode) output.get("capture");
+            meta.put("replayStatus", "NOT_AVAILABLE");
             if (runId != null && !runId.isBlank()) {
                 try {
                     JsonNode replay = transport.replay(runId);
@@ -178,64 +163,57 @@ public class ChatEvaluationCollector {
                         throw new IllegalStateException("回放关联不匹配");
                     }
                     output.set("replay", sanitizer.tree(replayProjection(replay)));
-                    metadata.put("replayStatus", "AVAILABLE");
-                    if (sanitizer.truncated()) { observation.put("error", "CAPTURE_TRUNCATED"); }
+                    meta.put("replayStatus", "AVAILABLE");
+                    if (sanitizer.truncated()) obs.put("error", "CAPTURE_TRUNCATED");
                 } catch (Exception ignored) {
-                    metadata.put("replayStatus", "FAILED");
-                    if (observation.path("error").isNull()) { observation.put("error", "CAPTURE_REPLAY_FAILED"); }
+                    meta.put("replayStatus", "FAILED");
+                    if (obs.path("error").isNull()) obs.put("error", "CAPTURE_REPLAY_FAILED");
                     count("replay_failed");
                 }
             }
             for (int attempt = 1; attempt <= properties.getMaxAttempts(); attempt++) {
-                try { transport.publish(batchId, observation); count("delivered"); return; }
-                catch (HttpClientErrorException permanent) { count("delivery_failed"); return; }
-                catch (Exception transientFailure) {
-                    if (attempt == properties.getMaxAttempts()) { count("delivery_failed"); return; }
-                    count("retry");
-                }
+                try { transport.publish(batchId, obs); count("delivered"); return; }
+                catch (HttpClientErrorException e) { count("delivery_failed"); return; }
+                catch (Exception e) { if (attempt == properties.getMaxAttempts()) { count("delivery_failed"); return; } count("retry"); }
             }
         } catch (Exception ignored) { count("delivery_failed"); }
     }
 
     private ObjectNode replayProjection(JsonNode replay) {
-        ObjectNode output = mapper.createObjectNode();
-        output.set("run", select(replay.path("run"), "status", "runType", "startedAt", "endedAt"));
-        output.set("outcome", select(replay.path("outcome"), "finalStatus", "outcomeLabel", "fallbackUsed",
+        ObjectNode out = mapper.createObjectNode();
+        out.set("run", select(replay.path("run"), "status", "runType", "startedAt", "endedAt"));
+        out.set("outcome", select(replay.path("outcome"), "finalStatus", "outcomeLabel", "fallbackUsed",
                 "manualReviewRequired", "evidenceSufficient", "toolErrorCount", "retryCount", "durationMs"));
-        output.set("strategySnapshot", select(replay.path("strategySnapshot"), "promptVersion", "selectorVersion",
+        out.set("strategySnapshot", select(replay.path("strategySnapshot"), "promptVersion", "selectorVersion",
                 "toolCatalogVersion", "memoryProfile", "timeoutMillis"));
-        output.set("steps", projectArray(replay.path("steps"), "stepIndex", "nodeType", "nodeName", "status", "startedAt", "endedAt"));
-        output.set("toolCalls", projectArray(replay.path("toolCalls"), "toolName", "status", "reason", "resultSummary"));
-        output.set("approvalTasks", projectArray(replay.path("approvalTasks"), "taskName", "reason", "status"));
-        return output;
+        out.set("steps", projectArray(replay.path("steps"), "stepIndex", "nodeType", "nodeName", "status", "startedAt", "endedAt"));
+        out.set("toolCalls", projectArray(replay.path("toolCalls"), "toolName", "status", "reason", "resultSummary"));
+        out.set("approvalTasks", projectArray(replay.path("approvalTasks"), "taskName", "reason", "status"));
+        return out;
     }
 
-    private JsonNode projectArray(JsonNode source, String... fields) {
-        if (!source.isArray()) { return mapper.nullNode(); }
-        var result = mapper.createArrayNode();
-        // 保留最多101条，让 sanitizer 能检测超限并将观测标为错误。
-        for (int i = 0; i < source.size() && i < 101; i++) { result.add(select(source.get(i), fields)); }
-        return result;
+    private JsonNode projectArray(JsonNode src, String... fields) {
+        if (!src.isArray()) return mapper.nullNode();
+        var arr = mapper.createArrayNode();
+        for (int i = 0; i < src.size() && i < 101; i++) arr.add(select(src.get(i), fields));
+        return arr;
     }
 
-    private ObjectNode select(JsonNode source, String... fields) {
-        ObjectNode result = mapper.createObjectNode();
-        if (source != null && source.isObject()) {
-            for (String field : fields) { if (source.has(field)) { result.set(field, source.get(field).deepCopy()); } }
-        }
-        return result;
+    private ObjectNode select(JsonNode src, String... fields) {
+        ObjectNode res = mapper.createObjectNode();
+        if (src != null && src.isObject()) for (String f : fields) if (src.has(f)) res.set(f, src.get(f).deepCopy());
+        return res;
     }
 
-    private void snapshot(ChatRequest request, Consumer<EvaluationCaptureContext> action) {
+    private void snapshot(ChatRequest req, Consumer<EvaluationCaptureContext> action) {
         try {
-            EvaluationCaptureContext capture = request.getEvaluationCaptureContext();
-            if (capture != null && !capture.completed.get()) { synchronized (capture) { action.accept(capture); } }
+            EvaluationCaptureContext cap = req.getEvaluationCaptureContext();
+            if (cap != null && !cap.completed.get()) synchronized (cap) { action.accept(cap); }
         } catch (Exception ignored) { count("snapshot_failed"); }
     }
 
     private void count(String result) {
-        try { metrics.counter("ai_chat_evaluation_capture_total", "result", result).increment(); }
-        catch (Exception ignored) { /* 可观测性不可改变用户链路。 */ }
+        try { metrics.counter("ai_chat_evaluation_capture_total", "result", result).increment(); } catch (Exception ignored) {}
     }
 
     private static boolean validId(String id) { return id != null && id.matches("[A-Za-z0-9][A-Za-z0-9_.-]{0,79}"); }
@@ -249,7 +227,5 @@ public class ChatEvaluationCollector {
     }
 
     @PreDestroy
-    public void close() {
-        if (executor instanceof ThreadPoolExecutor pool) { pool.shutdown(); }
-    }
+    public void close() { if (executor instanceof ThreadPoolExecutor pool) pool.shutdown(); }
 }

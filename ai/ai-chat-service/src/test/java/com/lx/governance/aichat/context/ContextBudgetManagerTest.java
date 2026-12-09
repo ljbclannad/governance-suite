@@ -3,7 +3,6 @@ package com.lx.governance.aichat.context;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import com.lx.governance.aichat.exception.ConversationException;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -19,6 +18,7 @@ import com.lx.governance.aichat.dto.MemoryItemDTO;
 import com.lx.governance.aichat.dto.MessageSummary;
 import com.lx.governance.aichat.dto.SessionContext;
 import com.lx.governance.aichat.dto.UserProfileDTO;
+import com.lx.governance.aichat.exception.ConversationException;
 
 class ContextBudgetManagerTest {
 
@@ -38,18 +38,9 @@ class ContextBudgetManagerTest {
                 .thenReturn(List.of());
 
         PromptSectionSupport support = new PromptSectionSupport(properties, historyManager);
-        List<PromptSectionBuilder> builders = List.of(
-                new CoreProfileSectionBuilder(support),
-                new SessionContextSectionBuilder(support),
-                new ShortTermMemorySectionBuilder(support),
-                new LongTermMemorySectionBuilder(support),
-                new RelevantMemoriesSectionBuilder(support),
-                new ConversationHistorySectionBuilder(support),
-                new ExtendedProfileSectionBuilder(support));
-
         manager = new ContextBudgetManager(
                 new PromptBudgetPolicy(properties, new DynamicBudgetStrategy()),
-                builders);
+                support);
     }
 
     @Test
@@ -69,12 +60,15 @@ class ContextBudgetManagerTest {
         var properties = new ContextBudgetProperties();
         properties.setTotalBudget(300);
         properties.setUserMessageReserve(10);
-        PromptSectionBuilder builder = mock(PromptSectionBuilder.class);
-        when(builder.build(org.mockito.ArgumentMatchers.any())).thenReturn(PromptSectionResult.builder()
-                .type(PromptSectionType.CORE_PROFILE).title("很长的标题".repeat(3))
-                .content("中文".repeat(300)).usedTokens(1).build());
+        ConversationHistoryManager historyManager = mock(ConversationHistoryManager.class);
+        PromptSectionSupport oversizedSupport = new PromptSectionSupport(properties, historyManager) {
+            @Override
+            public String extractCoreProfile(UserProfileDTO profile) {
+                return "中文".repeat(300);
+            }
+        };
         var tightManager = new ContextBudgetManager(
-                new PromptBudgetPolicy(properties, new DynamicBudgetStrategy()), List.of(builder));
+                new PromptBudgetPolicy(properties, new DynamicBudgetStrategy()), oversizedSupport);
         String user = "本轮问题";
         String prompt = tightManager.buildBudgetedSystemPrompt(null, null,
                 LayeredMemories.builder().build(), "c1", "conv1", user);

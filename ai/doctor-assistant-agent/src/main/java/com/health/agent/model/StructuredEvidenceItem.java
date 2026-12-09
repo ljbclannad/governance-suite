@@ -5,21 +5,12 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * 面向工作台和审计链路的结构化证据项。
- */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class StructuredEvidenceItem {
-    private String summary;
-    private String source;
-    private String evidenceType;
+    private String summary, source, evidenceType, title, snippet, trustLevel, hitReason;
     private Boolean upstream;
-    private String title;
-    private String snippet;
-    private String trustLevel;
     private Double score;
-    private String hitReason;
 }

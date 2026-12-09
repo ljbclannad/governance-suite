@@ -2,18 +2,13 @@ package com.health.agent.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.health.agent.model.FollowUpTask;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
-import java.util.List;
-
-/**
- * 随访任务 Mapper
- */
 @Mapper
 public interface FollowUpTaskMapper extends BaseMapper<FollowUpTask> {
-
     @Select("SELECT * FROM follow_up_task WHERE customer_id = #{customerId} AND status = #{status} ORDER BY due_date ASC")
     List<FollowUpTask> findByCustomerIdAndStatus(@Param("customerId") String customerId, @Param("status") String status);
 

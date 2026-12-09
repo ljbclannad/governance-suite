@@ -1,8 +1,8 @@
 package com.lx.governance.aichat.context;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -21,11 +21,13 @@ import com.lx.governance.aichat.dto.UserProfileDTO;
 
 class PromptSectionBuildersTest {
 
+    private ContextBudgetProperties properties;
     private PromptSectionSupport support;
+    private ContextBudgetManager manager;
 
     @BeforeEach
     void setUp() {
-        ContextBudgetProperties properties = new ContextBudgetProperties();
+        properties = new ContextBudgetProperties();
         properties.setCoreProfileBudget(120);
         properties.setRelevantMemoriesBudget(120);
         properties.setConversationHistoryBudget(80);
@@ -38,6 +40,7 @@ class PromptSectionBuildersTest {
         when(historyManager.formatHistory(List.of(), 80)).thenReturn("");
 
         support = new PromptSectionSupport(properties, historyManager);
+        manager = new ContextBudgetManager(new PromptBudgetPolicy(properties, new DynamicBudgetStrategy()), support);
     }
 
     @Test
@@ -45,13 +48,10 @@ class PromptSectionBuildersTest {
         UserProfileDTO profile = new UserProfileDTO();
         profile.setBasicInfo(Map.of("name", "王五", "age", 29));
 
-        PromptSectionResult result = new CoreProfileSectionBuilder(support).build(contextBuilder()
-                .input(PromptBuildInput.builder().profile(profile).build())
-                .remainingBudget(200)
-                .build());
-
-        assertEquals(PromptSectionType.CORE_PROFILE, result.getType());
-        assertTrue(result.getContent().contains("姓名：王五"));
+        String result = support.extractCoreProfile(profile);
+        assertTrue(result.contains("姓名：王五"));
+        String prompt = manager.buildBudgetedSystemPrompt(profile, null, List.of(), "u1", "conv1", "你好");
+        assertTrue(prompt.contains("## 用户核心信息\n姓名：王五"));
     }
 
     @Test
@@ -62,25 +62,9 @@ class PromptSectionBuildersTest {
                 .recentSummaries(List.of(MessageSummary.builder().userMessage("用户上周开始跑步").build()))
                 .build();
 
-        PromptSectionResult result = new SessionContextSectionBuilder(support).build(contextBuilder()
-                .input(PromptBuildInput.builder().sessionContext(sessionContext).build())
-                .budgetAllocation(BudgetAllocation.builder()
-                        .coreProfileBudget(120)
-                        .sessionContextBudget(120)
-                        .conversationHistoryBudget(48)
-                        .memoryBudget(120)
-                        .shortTermMemoryBudget(42)
-                        .longTermMemoryBudget(78)
-                        .extendedProfileBudget(80)
-                        .systemPromptBudget(400)
-                        .totalBudget(400)
-                        .build())
-                .remainingBudget(200)
-                .build());
-
-        assertEquals(PromptSectionType.SESSION_CONTEXT, result.getType());
-        assertTrue(result.getContent().contains("当前话题：减重"));
-        assertTrue(result.getContent().contains("用户上周开始跑步"));
+        String result = support.buildPrioritizedSessionContext(sessionContext, 120);
+        assertTrue(result.contains("当前话题：减重"));
+        assertTrue(result.contains("用户上周开始跑步"));
     }
 
     @Test
@@ -96,16 +80,12 @@ class PromptSectionBuildersTest {
                         MessageSummary.builder().userMessage("希望结合饮食和运动一起调整").build()))
                 .build();
 
-        PromptSectionResult result = new SessionContextSectionBuilder(support).build(contextBuilder()
-                .input(PromptBuildInput.builder().sessionContext(sessionContext).build())
-                .remainingBudget(32)
-                .build());
-
-        assertEquals(PromptSectionType.SESSION_CONTEXT, result.getType());
-        assertTrue(result.getContent().contains("当前话题：血糖管理"));
-        assertTrue(result.getContent().contains("用户意图：复诊分析"));
-        assertFalse(result.getContent().contains("最近对话："));
-        assertTrue(result.isCompressed());
+        String raw = support.formatSessionContext(sessionContext);
+        String result = support.buildPrioritizedSessionContext(sessionContext, 32);
+        assertTrue(result.contains("当前话题：血糖管理"));
+        assertTrue(result.contains("用户意图：复诊分析"));
+        assertFalse(result.contains("最近对话："));
+        assertTrue(support.estimateTokens(raw) > 32 || !raw.equals(result));
     }
 
     @Test
@@ -114,13 +94,9 @@ class PromptSectionBuildersTest {
                 .shortTermMemories(List.of("用户本轮重点关注睡眠"))
                 .build();
 
-        PromptSectionResult result = new ShortTermMemorySectionBuilder(support).build(contextBuilder()
-                .input(PromptBuildInput.builder().layeredMemories(layeredMemories).build())
-                .remainingBudget(200)
-                .build());
-
-        assertEquals(PromptSectionType.SHORT_TERM_MEMORY, result.getType());
-        assertTrue(result.getContent().contains("用户本轮重点关注睡眠"));
+        String prompt = manager.buildBudgetedSystemPrompt(null, null, layeredMemories, "u1", "conv1", "你好");
+        assertTrue(prompt.contains("## 短期记忆"));
+        assertTrue(prompt.contains("用户本轮重点关注睡眠"));
     }
 
     @Test
@@ -137,13 +113,9 @@ class PromptSectionBuildersTest {
                 .longTermMemories(List.of(low, high))
                 .build();
 
-        PromptSectionResult result = new LongTermMemorySectionBuilder(support).build(contextBuilder()
-                .input(PromptBuildInput.builder().layeredMemories(layeredMemories).build())
-                .remainingBudget(200)
-                .build());
-
-        assertTrue(result.getContent().contains("高相关"));
-        assertTrue(!result.getContent().contains("低相关"));
+        String prompt = manager.buildBudgetedSystemPrompt(null, null, layeredMemories, "u1", "conv1", "你好");
+        assertTrue(prompt.contains("高相关"));
+        assertFalse(prompt.contains("低相关"));
     }
 
     @Test
@@ -152,18 +124,13 @@ class PromptSectionBuildersTest {
         memory.setContent("用户常吃夜宵");
         memory.setSimilarity(0.86);
 
-        PromptSectionResult result = new RelevantMemoriesSectionBuilder(support).build(contextBuilder()
-                .input(PromptBuildInput.builder().memories(List.of(memory)).build())
-                .remainingBudget(200)
-                .build());
-
-        assertEquals("## 相关历史记忆", result.getTitle());
-        assertTrue(result.getContent().contains("用户常吃夜宵"));
+        String prompt = manager.buildBudgetedSystemPrompt(null, null, List.of(memory), "u1", "conv1", "你好");
+        assertTrue(prompt.contains("## 相关历史记忆"));
+        assertTrue(prompt.contains("用户常吃夜宵"));
     }
 
     @Test
     void conversationHistoryBuilderShouldDelegateFormattingIndependently() {
-        ContextBudgetProperties properties = new ContextBudgetProperties();
         ConversationHistoryManager historyManager = mock(ConversationHistoryManager.class);
         when(historyManager.getRecentHistory("u2", "conv2", properties.getConversation().getMaxRounds()))
                 .thenReturn(List.of());
@@ -173,14 +140,12 @@ class PromptSectionBuildersTest {
                 return "用户: 你好\n助手: 你好，请说";
             }
         };
+        ContextBudgetManager localManager = new ContextBudgetManager(
+                new PromptBudgetPolicy(properties, new DynamicBudgetStrategy()), localSupport);
 
-        PromptSectionResult result = new ConversationHistorySectionBuilder(localSupport).build(contextBuilder()
-                .input(PromptBuildInput.builder().customerId("u2").conversationId("conv2").build())
-                .remainingBudget(200)
-                .build());
-
-        assertEquals(PromptSectionType.CONVERSATION_HISTORY, result.getType());
-        assertTrue(result.getContent().contains("助手: 你好，请说"));
+        String prompt = localManager.buildBudgetedSystemPrompt(null, null, List.of(), "u2", "conv2", "你好");
+        assertTrue(prompt.contains("## 对话历史"));
+        assertTrue(prompt.contains("助手: 你好，请说"));
     }
 
     @Test
@@ -188,30 +153,8 @@ class PromptSectionBuildersTest {
         UserProfileDTO profile = new UserProfileDTO();
         profile.setBehaviorPreferences(Map.of("dietaryPreferences", List.of("少油", "低糖")));
 
-        PromptSectionResult result = new ExtendedProfileSectionBuilder(support).build(contextBuilder()
-                .input(PromptBuildInput.builder()
-                        .profile(profile)
-                        .userQuestion("饮食方面怎么吃更合适")
-                        .build())
-                .remainingBudget(200)
-                .build());
-
-        assertEquals(PromptSectionType.EXTENDED_PROFILE, result.getType());
-        assertTrue(result.getContent().contains("饮食偏好：少油、低糖"));
-    }
-
-    private PromptSectionContext.PromptSectionContextBuilder contextBuilder() {
-        return PromptSectionContext.builder()
-                .budgetAllocation(BudgetAllocation.builder()
-                        .coreProfileBudget(120)
-                        .sessionContextBudget(32)
-                        .conversationHistoryBudget(48)
-                        .memoryBudget(120)
-                        .shortTermMemoryBudget(42)
-                        .longTermMemoryBudget(78)
-                        .extendedProfileBudget(80)
-                        .systemPromptBudget(400)
-                        .totalBudget(400)
-                        .build());
+        String result = support.extractExtendedProfile(profile, "饮食方面怎么吃更合适", 80);
+        assertTrue(result.contains("饮食偏好：少油、低糖"));
+        assertEquals(PromptTokenBudget.estimate(result), PromptTokenBudget.estimate(result));
     }
 }

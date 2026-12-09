@@ -4,29 +4,18 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
+@Data @Builder @NoArgsConstructor @AllArgsConstructor
 public class RetrievalQuery {
-
-    private String originalMessage;
-    private String rewrittenQuery;
-    private String rewriteSource;
-    private String rewriteReason;
-    @Builder.Default
-    private List<String> keywords = new ArrayList<>();
-    @Builder.Default
-    private Set<String> suggestedMemoryTypes = new LinkedHashSet<>();
+    private String originalMessage, rewrittenQuery, rewriteSource, rewriteReason;
+    @Builder.Default private List<String> keywords = new ArrayList<>();
+    @Builder.Default private Set<String> suggestedMemoryTypes = new LinkedHashSet<>();
     private Double suggestedMinConfidence;
-    private Boolean suggestedVerifiedOnly;
+    private Boolean suggestedVerifiedOnly, contextDependent;
     private Integer suggestedRecentDays;
-    private Boolean contextDependent;
     private StructuredMemoryQuery structuredQuery;
 }

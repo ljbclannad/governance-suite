@@ -1,189 +1,85 @@
 package com.lx.governance.aichat.stream;
 
-/**
- * Normalize streaming markdown so downstream renderers only receive segments
- * that are unlikely to break formatting across chunk boundaries.
- */
 public class MarkdownStreamNormalizer {
-
     private final StringBuilder pending = new StringBuilder();
 
     public String onChunk(String chunk) {
-        if (chunk == null || chunk.isEmpty()) {
-            return "";
-        }
-
+        if (chunk == null || chunk.isEmpty()) return "";
         pending.append(chunk);
-        ParseState state = analyze(pending, false);
-        int safeFlushPosition = state.lastSafePosition();
-        if (safeFlushPosition <= 0) {
-            return autoCloseBoldIfNeeded(state);
+        ParseState st = analyze(pending, false);
+        int pos = st.lastSafePos();
+        if (pos <= 0) {
+            if (!st.inBold() || st.boldAutoClosePos() <= 0) return "";
+            String out = pending.substring(0, st.boldAutoClosePos()) + "**";
+            pending.delete(0, st.boldAutoClosePos());
+            return out;
         }
-
-        String normalized = pending.substring(0, safeFlushPosition);
-        pending.delete(0, safeFlushPosition);
-        return normalized;
+        String out = pending.substring(0, pos);
+        pending.delete(0, pos);
+        return out;
     }
 
     public String finish() {
-        if (pending.isEmpty()) {
-            return "";
-        }
-
-        ParseState state = analyze(pending, true);
-        StringBuilder finalized = new StringBuilder(pending);
-
-        if (state.inCodeFence()) {
-            finalized.append("\n```");
-        }
-        if (state.linkUrlOpen()) {
-            finalized.append(')');
-        }
-        if (state.linkTextDepth() > 0) {
-            finalized.append("]".repeat(state.linkTextDepth()));
-        }
-        if (state.inInlineCode()) {
-            finalized.append('`');
-        }
-        if (state.inBold()) {
-            finalized.append("**");
-        }
-
+        if (pending.isEmpty()) return "";
+        ParseState st = analyze(pending, true);
+        StringBuilder out = new StringBuilder(pending);
+        if (st.inCodeFence()) out.append("\n```");
+        if (st.linkUrlOpen()) out.append(')');
+        if (st.linkTextDepth() > 0) out.append("]".repeat(st.linkTextDepth()));
+        if (st.inInlineCode()) out.append('`');
+        if (st.inBold()) out.append("**");
         pending.setLength(0);
-        return finalized.toString();
+        return out.toString();
     }
 
-    private String autoCloseBoldIfNeeded(ParseState state) {
-        if (!state.inBold() || state.boldAutoClosePosition() <= 0) {
-            return "";
-        }
-
-        int flushPosition = state.boldAutoClosePosition();
-        String normalized = pending.substring(0, flushPosition) + "**";
-        pending.delete(0, flushPosition);
-        return normalized;
-    }
-
-    private ParseState analyze(CharSequence text, boolean endOfInput) {
-        boolean inBold = false;
-        boolean inInlineCode = false;
-        boolean inCodeFence = false;
-        boolean linkUrlOpen = false;
-        int linkTextDepth = 0;
-        int lastSafePosition = 0;
-        int boldAutoClosePosition = 0;
-
-        int index = 0;
-        while (index < text.length()) {
-            char current = text.charAt(index);
-
-            if (current == '`') {
-                int runLength = countRun(text, index, '`');
-                if (!endOfInput && index + runLength == text.length()) {
-                    break;
-                }
-
-                if (!inInlineCode && runLength >= 3) {
-                    if (((runLength / 3) & 1) == 1) {
-                        inCodeFence = !inCodeFence;
-                    }
-                } else if (!inCodeFence && runLength == 1) {
-                    inInlineCode = !inInlineCode;
-                }
-
-                index += runLength;
-                if (isSafe(inBold, inInlineCode, inCodeFence, linkTextDepth, linkUrlOpen)) {
-                    lastSafePosition = index;
-                }
+    private ParseState analyze(CharSequence text, boolean end) {
+        boolean inBold = false, inInline = false, inFence = false, linkOpen = false;
+        int linkDepth = 0, safePos = 0, boldClose = 0, i = 0;
+        while (i < text.length()) {
+            char c = text.charAt(i);
+            if (c == '`') {
+                int run = countRun(text, i, '`');
+                if (!end && i + run == text.length()) break;
+                if (!inInline && run >= 3 && ((run / 3) & 1) == 1) inFence = !inFence;
+                else if (!inFence && run == 1) inInline = !inInline;
+                i += run;
+                if (isSafe(inBold, inInline, inFence, linkDepth, linkOpen)) safePos = i;
                 continue;
             }
-
-            if (inCodeFence) {
-                index++;
+            if (inFence) { i++; continue; }
+            if (c == '*') {
+                int run = countRun(text, i, '*');
+                if (!end && i + run == text.length()) break;
+                if (run >= 2 && ((run / 2) & 1) == 1) inBold = !inBold;
+                i += run;
+                if (isSafe(inBold, inInline, inFence, linkDepth, linkOpen)) safePos = i;
                 continue;
             }
-
-            if (current == '*') {
-                int runLength = countRun(text, index, '*');
-                if (!endOfInput && index + runLength == text.length()) {
-                    break;
-                }
-
-                if (runLength >= 2) {
-                    if (((runLength / 2) & 1) == 1) {
-                        inBold = !inBold;
-                    }
-                }
-
-                index += runLength;
-                if (isSafe(inBold, inInlineCode, inCodeFence, linkTextDepth, linkUrlOpen)) {
-                    lastSafePosition = index;
-                }
-                continue;
-            }
-
-            if (!inInlineCode) {
-                if (current == '[') {
-                    linkTextDepth++;
-                } else if (current == ']' && linkTextDepth > 0
-                        && index + 1 < text.length() && text.charAt(index + 1) == '(') {
-                    linkTextDepth--;
-                    linkUrlOpen = true;
-                    index += 2;
-                    if (isSafe(inBold, inInlineCode, inCodeFence, linkTextDepth, linkUrlOpen)) {
-                        lastSafePosition = index;
-                    }
+            if (!inInline) {
+                if (c == '[') linkDepth++;
+                else if (c == ']' && linkDepth > 0 && i + 1 < text.length() && text.charAt(i + 1) == '(') {
+                    linkDepth--; linkOpen = true; i += 2;
+                    if (isSafe(inBold, inInline, inFence, linkDepth, linkOpen)) safePos = i;
                     continue;
-                } else if (current == ')' && linkUrlOpen) {
-                    linkUrlOpen = false;
-                }
+                } else if (c == ')' && linkOpen) linkOpen = false;
             }
-
-            index++;
-            if (inBold && !inInlineCode && !inCodeFence && linkTextDepth == 0 && !linkUrlOpen
-                    && isBoldAutoCloseBoundary(current)) {
-                boldAutoClosePosition = index;
-            }
-            if (isSafe(inBold, inInlineCode, inCodeFence, linkTextDepth, linkUrlOpen)) {
-                lastSafePosition = index;
-                boldAutoClosePosition = 0;
-            }
+            i++;
+            if (inBold && !inInline && !inFence && linkDepth == 0 && !linkOpen && "\n。；！？：:".indexOf(c) >= 0) boldClose = i;
+            if (isSafe(inBold, inInline, inFence, linkDepth, linkOpen)) { safePos = i; boldClose = 0; }
         }
-
-        return new ParseState(lastSafePosition, inBold, inInlineCode, inCodeFence,
-                linkTextDepth, linkUrlOpen, boldAutoClosePosition);
+        return new ParseState(safePos, inBold, inInline, inFence, linkDepth, linkOpen, boldClose);
     }
 
-    private int countRun(CharSequence text, int start, char target) {
-        int index = start;
-        while (index < text.length() && text.charAt(index) == target) {
-            index++;
-        }
-        return index - start;
+    private static int countRun(CharSequence t, int start, char ch) {
+        int i = start;
+        while (i < t.length() && t.charAt(i) == ch) i++;
+        return i - start;
     }
 
-    private boolean isSafe(boolean inBold, boolean inInlineCode, boolean inCodeFence,
-            int linkTextDepth, boolean linkUrlOpen) {
-        return !inBold && !inInlineCode && !inCodeFence && linkTextDepth == 0 && !linkUrlOpen;
+    private static boolean isSafe(boolean bold, boolean inline, boolean fence, int depth, boolean url) {
+        return !bold && !inline && !fence && depth == 0 && !url;
     }
 
-    private boolean isBoldAutoCloseBoundary(char current) {
-        return current == '\n'
-                || current == '。'
-                || current == '；'
-                || current == '！'
-                || current == '？'
-                || current == '：'
-                || current == ':';
-    }
-
-    private record ParseState(
-            int lastSafePosition,
-            boolean inBold,
-            boolean inInlineCode,
-            boolean inCodeFence,
-            int linkTextDepth,
-            boolean linkUrlOpen,
-            int boldAutoClosePosition) {
-    }
+    private record ParseState(int lastSafePos, boolean inBold, boolean inInlineCode, boolean inCodeFence,
+                              int linkTextDepth, boolean linkUrlOpen, int boldAutoClosePos) {}
 }

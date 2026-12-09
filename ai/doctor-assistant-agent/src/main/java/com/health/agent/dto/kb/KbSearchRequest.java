@@ -2,18 +2,13 @@ package com.health.agent.dto.kb;
 
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 public class KbSearchRequest {
-
-    private String query;
+    private String query, retrievalProfile, businessDomain, applicableScope, trustLevel;
     private Integer topK;
     private Double similarityThreshold;
-    private Boolean rerank;
-    private Boolean hybridSearch;
-    private Boolean useRewrite;
-    private String retrievalProfile;
-    private java.util.List<String> sourceTypes;
-    private String businessDomain;
-    private String applicableScope;
-    private String trustLevel;
+    private Boolean rerank, hybridSearch, useRewrite;
+    private List<String> sourceTypes;
 }

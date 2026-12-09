@@ -21,12 +21,18 @@ import com.health.agent.tool.ToolRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.ArrayList;
+import com.health.agent.dto.agent.AgentExecutionCommand;
+import com.health.agent.model.AgentStreamEvent;
+import com.health.agent.model.AgentStreamEventType;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -37,6 +43,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class ReActAgentEngineDegradationTest {
@@ -114,13 +122,19 @@ class ReActAgentEngineDegradationTest {
                 outcome != null && outcome.getOutcomeLabel() == AgentOutcomeLabel.FAILED_RUNTIME));
     }
 
-    @Test
-    void shouldReturnStructuredDegradedResultWhenProtocolRepairFails() {
+    @ParameterizedTest
+    @CsvSource({"false,0", "false,1", "false,2", "true,0", "true,1", "true,2"})
+    void shouldReturnStructuredDegradedResultWhenProtocolRepairFails(boolean streaming, int repairAttempts) {
+        ReflectionTestUtils.setField(engine, "protocolRepairAttempts", repairAttempts);
         ReflectionTestUtils.setField(engine, "maxSteps", 3);
         AgentSession session = AgentSession.builder().id("1").build();
         when(sessionService.createSession(anyString(), anyString(), anyString())).thenReturn(session);
         when(toolRegistry.listToolDescriptors(any())).thenReturn(List.of());
-        when(promptBuilder.buildUserPrompt(anyString(), anyString())).thenReturn("user");
+        if (streaming) {
+            when(promptBuilder.buildUserPrompt(any(AgentExecutionCommand.class))).thenReturn("user");
+        } else {
+            when(promptBuilder.buildUserPrompt(anyString(), anyString())).thenReturn("user");
+        }
         when(promptBuilder.renderSubAgentSystemPromptFromCatalog(any(), any()))
                 .thenReturn(RenderedPrompt.builder().content("system").build());
         when(promptBuilder.renderProtocolRepairPrompt(anyString()))
@@ -128,14 +142,25 @@ class ReActAgentEngineDegradationTest {
 
         DeepSeekClient.DeepSeekResponse invalid = new DeepSeekClient.DeepSeekResponse();
         invalid.setContent("invalid");
-        DeepSeekClient.DeepSeekResponse invalid2 = new DeepSeekClient.DeepSeekResponse();
-        invalid2.setContent("invalid2");
-        when(deepSeekClient.chat(anyString(), anyList())).thenReturn(invalid, invalid2);
+        if (streaming) {
+            when(deepSeekClient.chatStream(anyString(), anyList(), any())).thenReturn(invalid);
+        } else {
+            when(deepSeekClient.chat(anyString(), anyList())).thenReturn(invalid);
+        }
         when(responseParser.parse("invalid")).thenThrow(new AgentException("协议解析失败：响应不是合法 JSON"));
-        when(responseParser.parse("invalid2")).thenThrow(new AgentException("协议校验失败：finished=true 时 finalAnswer 不能为空"));
+        List<AgentStreamEvent> events = new ArrayList<>();
+        AgentResult result = streaming
+                ? engine.executeStream("分析患者减重进展", "C001", "D001", events::add)
+                : engine.execute("分析患者减重进展", "C001", "D001");
 
-        AgentResult result = engine.execute("分析患者减重进展", "C001", "D001");
-
+        if (streaming) {
+            verify(deepSeekClient, times(repairAttempts + 1)).chatStream(anyString(), anyList(), any());
+            assertTrue(events.stream().anyMatch(event -> event.getType() == AgentStreamEventType.ERROR));
+            assertEquals(AgentStreamEventType.DONE, events.get(events.size() - 1).getType());
+        } else {
+            verify(deepSeekClient, times(repairAttempts + 1)).chat(anyString(), anyList());
+        }
+        verifyNoInteractions(actionExecutor);
         assertEquals("ERROR", result.getStatus().name());
         assertTrue(result.getStructuredFinalAnswer().getSummary().contains("模型返回不符合协议"));
         assertTrue(result.getStructuredFinalAnswer().getSupportingEvidence().contains("模型响应协议校验失败"));

@@ -16,10 +16,8 @@ import java.util.Map;
 public class ToolExecutionOutput {
     private Object data;
     private String summary;
-
     @Builder.Default
     private Map<String, Object> stateUpdates = new LinkedHashMap<>();
-
     @Builder.Default
     private List<ToolEvidence> evidence = List.of();
 }

@@ -11,99 +11,48 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 将 doctor 场景工具输出适配为平台统一协议。
- */
 @Component
 public class PlatformToolOutputAdapter {
-
-    public PlatformToolOutput toPlatformOutput(
-            String toolName,
-            String defaultSummary,
-            Object rawOutput,
-            String fallbackSlotKey) {
-        if (rawOutput instanceof PlatformToolOutput platformToolOutput) {
-            return normalizePlatformOutput(toolName, defaultSummary, platformToolOutput, fallbackSlotKey);
-        }
-        if (rawOutput instanceof ToolExecutionOutput toolExecutionOutput) {
-            return fromLegacyToolOutput(toolName, defaultSummary, toolExecutionOutput, fallbackSlotKey);
-        }
-        return PlatformToolOutput.builder()
-                .toolName(toolName)
-                .summary(defaultSummary)
-                .visibility(PlatformContextVisibility.AGENT_INTERNAL)
-                .data(rawOutput)
-                .stateUpdates(buildFallbackStateUpdates(fallbackSlotKey, rawOutput))
-                .evidence(PlatformContextEvidence.builder()
-                        .evidenceKey(toolName)
-                        .source("TOOL_OUTPUT")
-                        .summary(defaultSummary)
-                        .visibility(PlatformContextVisibility.AGENT_INTERNAL)
-                        .payload(rawOutput)
-                        .build())
-                .build();
-    }
-
-    private PlatformToolOutput normalizePlatformOutput(
-            String toolName,
-            String defaultSummary,
-            PlatformToolOutput output,
-            String fallbackSlotKey) {
-        PlatformToolOutput.PlatformToolOutputBuilder builder = output.toBuilder()
-                .toolName(output.getToolName() != null ? output.getToolName() : toolName)
-                .summary(output.getSummary() != null ? output.getSummary() : defaultSummary)
-                .visibility(output.getVisibility() != null ? output.getVisibility() : PlatformContextVisibility.AGENT_INTERNAL);
-        Map<String, Object> stateUpdates = output.getStateUpdates() == null || output.getStateUpdates().isEmpty()
-                ? buildFallbackStateUpdates(fallbackSlotKey, output.getData())
-                : new LinkedHashMap<>(output.getStateUpdates());
-        builder.stateUpdates(stateUpdates);
-        if (output.getEvidences() == null || output.getEvidences().isEmpty()) {
-            builder.evidences(List.of(
-                    PlatformContextEvidence.builder()
-                            .evidenceKey(toolName)
-                            .source("TOOL_OUTPUT")
-                            .summary(builder.build().getSummary())
-                            .visibility(PlatformContextVisibility.AGENT_INTERNAL)
-                            .payload(output.getData())
-                            .build()));
-        }
-        return builder.build();
-    }
-
-    private PlatformToolOutput fromLegacyToolOutput(
-            String toolName,
-            String defaultSummary,
-            ToolExecutionOutput output,
-            String fallbackSlotKey) {
-        PlatformToolOutput.PlatformToolOutputBuilder builder = PlatformToolOutput.builder()
-                .toolName(toolName)
-                .summary(output.getSummary() != null ? output.getSummary() : defaultSummary)
-                .visibility(PlatformContextVisibility.AGENT_INTERNAL)
-                .data(output.getData())
-                .stateUpdates(output.getStateUpdates() == null || output.getStateUpdates().isEmpty()
-                        ? buildFallbackStateUpdates(fallbackSlotKey, output.getData())
-                        : new LinkedHashMap<>(output.getStateUpdates()));
-
-        if (output.getEvidence() != null) {
-            for (ToolEvidence evidence : output.getEvidence()) {
-                if (evidence == null) {
-                    continue;
-                }
-                builder.evidence(PlatformContextEvidence.builder()
-                        .evidenceKey(toolName)
-                        .source(evidence.getSource())
-                        .summary(evidence.getSummary())
-                        .visibility(PlatformContextVisibility.AGENT_INTERNAL)
-                        .payload(evidence.getPayload())
-                        .build());
+    public PlatformToolOutput toPlatformOutput(String toolName, String defaultSummary, Object rawOutput, String fallbackSlotKey) {
+        if (rawOutput instanceof PlatformToolOutput out) {
+            String summary = out.getSummary() != null ? out.getSummary() : defaultSummary;
+            var b = out.toBuilder()
+                    .toolName(out.getToolName() != null ? out.getToolName() : toolName)
+                    .summary(summary)
+                    .visibility(out.getVisibility() != null ? out.getVisibility() : PlatformContextVisibility.AGENT_INTERNAL)
+                    .stateUpdates(resolveStateUpdates(out.getStateUpdates(), fallbackSlotKey, out.getData()));
+            if (out.getEvidences() == null || out.getEvidences().isEmpty()) {
+                b.evidences(List.of(evidence(toolName, "TOOL_OUTPUT", summary, out.getData())));
             }
+            return b.build();
         }
-        return builder.build();
+        if (rawOutput instanceof ToolExecutionOutput out) {
+            var b = PlatformToolOutput.builder().toolName(toolName)
+                    .summary(out.getSummary() != null ? out.getSummary() : defaultSummary)
+                    .visibility(PlatformContextVisibility.AGENT_INTERNAL).data(out.getData())
+                    .stateUpdates(resolveStateUpdates(out.getStateUpdates(), fallbackSlotKey, out.getData()));
+            if (out.getEvidence() != null) {
+                for (ToolEvidence ev : out.getEvidence()) {
+                    if (ev != null) b.evidence(evidence(toolName, ev.getSource(), ev.getSummary(), ev.getPayload()));
+                }
+            }
+            return b.build();
+        }
+        return PlatformToolOutput.builder().toolName(toolName).summary(defaultSummary)
+                .visibility(PlatformContextVisibility.AGENT_INTERNAL).data(rawOutput)
+                .stateUpdates(resolveStateUpdates(null, fallbackSlotKey, rawOutput))
+                .evidence(evidence(toolName, "TOOL_OUTPUT", defaultSummary, rawOutput)).build();
     }
 
-    private Map<String, Object> buildFallbackStateUpdates(String fallbackSlotKey, Object rawOutput) {
-        Map<String, Object> stateUpdates = new LinkedHashMap<>();
-        stateUpdates.put(fallbackSlotKey, rawOutput);
-        return stateUpdates;
+    private PlatformContextEvidence evidence(String toolName, String source, String summary, Object payload) {
+        return PlatformContextEvidence.builder().evidenceKey(toolName).source(source).summary(summary)
+                .visibility(PlatformContextVisibility.AGENT_INTERNAL).payload(payload).build();
+    }
+
+    private Map<String, Object> resolveStateUpdates(Map<String, Object> existing, String fallbackKey, Object data) {
+        if (existing != null && !existing.isEmpty()) return new LinkedHashMap<>(existing);
+        Map<String, Object> updates = new LinkedHashMap<>();
+        updates.put(fallbackKey, data);
+        return updates;
     }
 }

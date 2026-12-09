@@ -1,22 +1,17 @@
 package com.health.agent.config;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.stereotype.Component;
-
 import java.util.HashMap;
 import java.util.Map;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
 
 @Component
 @ConfigurationProperties(prefix = "agent.follow-up-reminder")
 public class FollowUpReminderProperties {
     private final Map<String, String> doctors = new HashMap<>();
-
     public String assignedDoctor(String customerId) {
-        String doctor = doctors.get(customerId);
-        return doctor == null || doctor.isBlank() ? null : doctor;
+        String d = doctors.get(customerId);
+        return d == null || d.isBlank() ? null : d;
     }
-
-    public Map<String, String> getDoctors() {
-        return doctors;
-    }
+    public Map<String, String> getDoctors() { return doctors; }
 }

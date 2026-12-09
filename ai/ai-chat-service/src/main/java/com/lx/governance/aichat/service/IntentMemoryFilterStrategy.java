@@ -1,91 +1,41 @@
 package com.lx.governance.aichat.service;
 
-import java.util.LinkedHashSet;
-import java.util.Set;
-
-import org.springframework.stereotype.Component;
-
 import com.lx.governance.aichat.dto.SessionContext;
-
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import lombok.Builder;
 import lombok.Value;
+import org.springframework.stereotype.Component;
 
 @Component
 public class IntentMemoryFilterStrategy {
-
-    public MemoryFilterDecision decide(SessionContext sessionContext) {
-        String intent = normalize(sessionContext != null ? sessionContext.getUserIntent() : null);
-        String topic = normalize(sessionContext != null ? sessionContext.getCurrentTopic() : null);
-        String signal = intent + " " + topic;
-
+    public MemoryFilterDecision decide(SessionContext ctx) {
+        String signal = ((ctx != null && ctx.getUserIntent() != null ? ctx.getUserIntent().trim().toLowerCase() : "") + " "
+                + (ctx != null && ctx.getCurrentTopic() != null ? ctx.getCurrentTopic().trim().toLowerCase() : ""));
         if (containsAny(signal, "药", "用药", "服药", "药物", "降压药", "胰岛素")) {
-            return MemoryFilterDecision.builder()
-                    .memoryTypes(setOf("MEDICATION", "ALLERGY", "SYMPTOM"))
-                    .minConfidence(0.8)
-                    .verifiedOnly(true)
-                    .recentDays(180)
-                    .strategyName("medication")
-                    .build();
+            return decision(List.of("MEDICATION", "ALLERGY", "SYMPTOM"), 0.8, true, 180, "medication");
         }
-
         if (containsAny(signal, "饮食", "晚饭", "早餐", "午饭", "加餐", "吃", "食谱", "控糖饮食")) {
-            return MemoryFilterDecision.builder()
-                    .memoryTypes(setOf("DIET", "ALLERGY", "PREFERENCE"))
-                    .minConfidence(0.7)
-                    .verifiedOnly(false)
-                    .recentDays(90)
-                    .strategyName("diet")
-                    .build();
+            return decision(List.of("DIET", "ALLERGY", "PREFERENCE"), 0.7, false, 90, "diet");
         }
-
         if (containsAny(signal, "运动", "锻炼", "跑步", "健身", "训练")) {
-            return MemoryFilterDecision.builder()
-                    .memoryTypes(setOf("PREFERENCE", "SYMPTOM", "OTHER"))
-                    .minConfidence(0.7)
-                    .verifiedOnly(false)
-                    .recentDays(120)
-                    .strategyName("exercise")
-                    .build();
+            return decision(List.of("PREFERENCE", "SYMPTOM", "OTHER"), 0.7, false, 120, "exercise");
         }
-
         if (containsAny(signal, "症状", "疼", "不舒服", "血糖", "血压", "头晕", "失眠", "腹泻", "过敏")) {
-            return MemoryFilterDecision.builder()
-                    .memoryTypes(setOf("SYMPTOM", "ALLERGY", "MEDICATION"))
-                    .minConfidence(0.75)
-                    .verifiedOnly(false)
-                    .recentDays(45)
-                    .strategyName("symptom")
-                    .build();
+            return decision(List.of("SYMPTOM", "ALLERGY", "MEDICATION"), 0.75, false, 45, "symptom");
         }
-
-        return MemoryFilterDecision.builder()
-                .memoryTypes(setOf("SYMPTOM", "DIET", "PREFERENCE", "OTHER"))
-                .minConfidence(0.7)
-                .verifiedOnly(false)
-                .recentDays(90)
-                .strategyName("default")
-                .build();
+        return decision(List.of("SYMPTOM", "DIET", "PREFERENCE", "OTHER"), 0.7, false, 90, "default");
     }
 
-    private boolean containsAny(String text, String... keywords) {
-        for (String keyword : keywords) {
-            if (text.contains(keyword)) {
-                return true;
-            }
-        }
+    private static MemoryFilterDecision decision(List<String> types, double minConf, boolean verified, int days, String name) {
+        return MemoryFilterDecision.builder().memoryTypes(new LinkedHashSet<>(types))
+                .minConfidence(minConf).verifiedOnly(verified).recentDays(days).strategyName(name).build();
+    }
+
+    private static boolean containsAny(String text, String... keywords) {
+        for (String k : keywords) if (text.contains(k)) return true;
         return false;
-    }
-
-    private Set<String> setOf(String... values) {
-        Set<String> set = new LinkedHashSet<>();
-        for (String value : values) {
-            set.add(value);
-        }
-        return set;
-    }
-
-    private String normalize(String value) {
-        return value == null ? "" : value.trim().toLowerCase();
     }
 
     @Value

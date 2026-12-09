@@ -1,11 +1,5 @@
 package com.health.agent.service.agent;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-
-import org.springframework.stereotype.Service;
-
 import com.alibaba.fastjson2.JSON;
 import com.health.agent.model.AgentContext;
 import com.health.agent.model.AgentSession;
@@ -18,13 +12,16 @@ import com.lx.governance.agentplatform.model.Run;
 import com.lx.governance.agentplatform.model.RunPersistenceSnapshot;
 import com.lx.governance.agentplatform.model.RunStatus;
 import com.lx.governance.agentplatform.runtime.RunPersistenceRepository;
+import lombok.Builder;
+import lombok.Value;
+import org.springframework.stereotype.Service;
 
-/**
- * 优先从平台 run 快照恢复 doctor 审批执行所需状态。
- */
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 @Service
 public class DoctorPlatformResumeStateService {
-
     private final RunPersistenceRepository runPersistenceRepository;
 
     public DoctorPlatformResumeStateService(RunPersistenceRepository runPersistenceRepository) {
@@ -32,130 +29,70 @@ public class DoctorPlatformResumeStateService {
     }
 
     public Optional<PlatformResumeState> loadResumeState(String sessionId, String approvalTaskId) {
-        if (sessionId == null || sessionId.isBlank()) {
+        if (sessionId == null || sessionId.isBlank()) return Optional.empty();
+        RunPersistenceSnapshot snapshot = runPersistenceRepository.findSnapshotByRunId(sessionId).orElse(null);
+        if (snapshot == null || snapshot.getRun() == null || snapshot.getRun().getStatus() != RunStatus.WAITING_APPROVAL) {
             return Optional.empty();
         }
-        Optional<RunPersistenceSnapshot> snapshotOptional = runPersistenceRepository.findSnapshotByRunId(sessionId);
-        if (snapshotOptional.isEmpty()) {
-            return Optional.empty();
-        }
-        RunPersistenceSnapshot snapshot = snapshotOptional.get();
         Run run = snapshot.getRun();
-        if (run == null || run.getStatus() != RunStatus.WAITING_APPROVAL) {
-            return Optional.empty();
-        }
-
-        ApprovalTask approvalTask = snapshot.getApprovalTasks() == null
-                ? null
-                : snapshot.getApprovalTasks().stream()
-                        .filter(task -> task != null && approvalTaskId != null && approvalTaskId.equals(task.getApprovalTaskId()))
-                        .findFirst()
-                        .orElse(null);
-
+        ApprovalTask approvalTask = snapshot.getApprovalTasks() == null ? null : snapshot.getApprovalTasks().stream()
+                .filter(t -> t != null && approvalTaskId != null && approvalTaskId.equals(t.getApprovalTaskId()))
+                .findFirst().orElse(null);
         return Optional.of(PlatformResumeState.builder()
-                .session(toSession(snapshot))
+                .session(toSession(run))
                 .pendingTask(toPendingTask(approvalTask))
-                .history(parseSteps(run))
-                .messages(parseMessages(run))
+                .history(JSON.parseArray(str(run.getInput(), "historyJson"), Step.class))
+                .messages(JSON.parseArray(str(run.getInput(), "messagesJson"), Message.class))
                 .context(parseContext(run))
                 .currentStep(readCurrentStep(run))
                 .build());
     }
 
-    private AgentSession toSession(RunPersistenceSnapshot snapshot) {
-        Run run = snapshot.getRun();
+    private AgentSession toSession(Run run) {
         return AgentSession.builder()
-                .id(run.getRunId())
-                .customerId(stringInput(run, "customerId"))
-                .doctorId(stringInput(run, "doctorId"))
-                .goal(stringInput(run, "goal"))
-                .status(SessionStatus.PAUSED.name())
-                .historyJson(stringInput(run, "historyJson"))
-                .messagesJson(stringInput(run, "messagesJson"))
-                .contextJson(stringInput(run, "contextJson"))
-                .currentStep(readCurrentStep(run))
-                .finalAnswer(stringOutput(run, "finalAnswer"))
-                .errorMessage(stringOutput(run, "errorMessage"))
-                .build();
+                .id(run.getRunId()).customerId(str(run.getInput(), "customerId"))
+                .doctorId(str(run.getInput(), "doctorId")).goal(str(run.getInput(), "goal"))
+                .status(SessionStatus.PAUSED.name()).historyJson(str(run.getInput(), "historyJson"))
+                .messagesJson(str(run.getInput(), "messagesJson")).contextJson(str(run.getInput(), "contextJson"))
+                .currentStep(readCurrentStep(run)).finalAnswer(str(run.getOutput(), "finalAnswer"))
+                .errorMessage(str(run.getOutput(), "errorMessage")).build();
     }
 
-    private PendingTask toPendingTask(ApprovalTask approvalTask) {
-        if (approvalTask == null) {
-            return null;
-        }
-        return PendingTask.builder()
-                .id(parseLong(approvalTask.getApprovalTaskId()))
-                .agentSessionId(approvalTask.getRunId())
-                .doctorId(approvalTask.getAssigneeId())
-                .toolName(approvalTask.getTaskKey())
-                .toolDescription(approvalTask.getTaskName())
-                .reason(approvalTask.getReason())
-                .status(approvalTask.getStatus() != null ? approvalTask.getStatus().name() : null)
-                .build();
-    }
-
-    private List<Step> parseSteps(Run run) {
-        return JSON.parseArray(stringInput(run, "historyJson"), Step.class);
-    }
-
-    private List<Message> parseMessages(Run run) {
-        return JSON.parseArray(stringInput(run, "messagesJson"), Message.class);
+    private PendingTask toPendingTask(ApprovalTask t) {
+        if (t == null) return null;
+        return PendingTask.builder().id(parseLong(t.getApprovalTaskId())).agentSessionId(t.getRunId())
+                .doctorId(t.getAssigneeId()).toolName(t.getTaskKey()).toolDescription(t.getTaskName())
+                .reason(t.getReason()).status(t.getStatus() != null ? t.getStatus().name() : null).build();
     }
 
     private AgentContext parseContext(Run run) {
-        String contextJson = stringInput(run, "contextJson");
-        if (contextJson == null || contextJson.isBlank()) {
-            return AgentContext.initialize(stringInput(run, "customerId"), stringInput(run, "doctorId"), stringInput(run, "goal"));
-        }
-        AgentContext context = JSON.parseObject(contextJson, AgentContext.class);
-        return context != null ? context
-                : AgentContext.initialize(stringInput(run, "customerId"), stringInput(run, "doctorId"), stringInput(run, "goal"));
+        String json = str(run.getInput(), "contextJson");
+        AgentContext parsed = json == null || json.isBlank() ? null : JSON.parseObject(json, AgentContext.class);
+        return parsed != null ? parsed : AgentContext.initialize(
+                str(run.getInput(), "customerId"), str(run.getInput(), "doctorId"), str(run.getInput(), "goal"));
     }
 
     private int readCurrentStep(Run run) {
-        Object value = run.getInput() != null ? run.getInput().get("currentStep") : null;
-        if (value instanceof Number number) {
-            return number.intValue();
-        }
-        if (value instanceof String string && !string.isBlank()) {
-            try {
-                return Integer.parseInt(string);
-            } catch (NumberFormatException ignore) {
-                return 0;
-            }
+        Object val = run.getInput() != null ? run.getInput().get("currentStep") : null;
+        if (val instanceof Number n) return n.intValue();
+        if (val instanceof String s && !s.isBlank()) {
+            try { return Integer.parseInt(s); } catch (NumberFormatException ignore) { return 0; }
         }
         return 0;
     }
 
-    private String stringInput(Run run, String key) {
-        return readString(run != null ? run.getInput() : null, key);
-    }
-
-    private String stringOutput(Run run, String key) {
-        return readString(run != null ? run.getOutput() : null, key);
-    }
-
-    private String readString(Map<String, Object> values, String key) {
-        if (values == null || key == null) {
-            return null;
-        }
-        Object value = values.get(key);
-        return value != null ? String.valueOf(value) : null;
+    private String str(Map<String, Object> map, String key) {
+        Object val = map != null && key != null ? map.get(key) : null;
+        return val != null ? String.valueOf(val) : null;
     }
 
     private Long parseLong(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return Long.parseLong(value);
-        } catch (NumberFormatException ignore) {
-            return null;
-        }
+        if (value == null || value.isBlank()) return null;
+        try { return Long.parseLong(value); } catch (NumberFormatException ignore) { return null; }
     }
 
-    @lombok.Builder
-    @lombok.Value
+    @Builder
+    @Value
     public static class PlatformResumeState {
         AgentSession session;
         PendingTask pendingTask;

@@ -1,28 +1,25 @@
 package com.lx.governance.aichat.service;
 
+import com.lx.governance.aichat.exception.ConversationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
-
-import com.lx.governance.aichat.exception.ConversationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
 public class ConversationExecutionGuard {
-
     private final ConcurrentHashMap<String, ConversationLock> conversationLocks = new ConcurrentHashMap<>();
     private final long timeoutMs;
 
-    public ConversationExecutionGuard(
-            @Value("${ai-chat.concurrency.conversation-lock-timeout-ms:0}") long timeoutMs) {
+    public ConversationExecutionGuard(@Value("${ai-chat.concurrency.conversation-lock-timeout-ms:0}") long timeoutMs) {
         this.timeoutMs = timeoutMs;
     }
 
     public <T> CompletableFuture<T> tryExecute(String conversationId, Supplier<CompletableFuture<T>> operation) {
-        ConversationLock lock = conversationLocks.compute(conversationId, (key, existing) -> {
+        ConversationLock lock = conversationLocks.compute(conversationId, (k, existing) -> {
             ConversationLock entry = existing == null ? new ConversationLock() : existing;
             entry.references++;
             return entry;
@@ -31,35 +28,22 @@ public class ConversationExecutionGuard {
             releaseReference(conversationId);
             return CompletableFuture.failedFuture(ConversationException.busy(conversationId));
         }
-
-        // 将释放动作挂在实际任务上，调用方取消结果时会话仍由在途任务持有。
         CompletableFuture<T> result = new CompletableFuture<>();
         try {
-            operation.get().whenComplete((value, failure) -> {
+            operation.get().whenComplete((val, err) -> {
                 release(conversationId, lock);
-                if (failure == null) {
-                    result.complete(value);
-                } else {
-                    result.completeExceptionally(failure);
-                }
+                if (err == null) result.complete(val); else result.completeExceptionally(err);
             });
-        } catch (Throwable throwable) {
+        } catch (Throwable t) {
             release(conversationId, lock);
-            result.completeExceptionally(throwable);
+            result.completeExceptionally(t);
         }
         return result;
     }
 
     private boolean acquire(Semaphore semaphore) {
-        try {
-            if (timeoutMs <= 0) {
-                return semaphore.tryAcquire();
-            }
-            return semaphore.tryAcquire(timeoutMs, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return false;
-        }
+        try { return timeoutMs <= 0 ? semaphore.tryAcquire() : semaphore.tryAcquire(timeoutMs, TimeUnit.MILLISECONDS); }
+        catch (InterruptedException e) { Thread.currentThread().interrupt(); return false; }
     }
 
     private void release(String conversationId, ConversationLock lock) {
@@ -68,8 +52,7 @@ public class ConversationExecutionGuard {
     }
 
     private void releaseReference(String conversationId) {
-        // 获取锁引用和删除空闲锁都按会话键原子执行，计数包含尚未开始等待的请求。
-        conversationLocks.computeIfPresent(conversationId, (key, entry) -> --entry.references == 0 ? null : entry);
+        conversationLocks.computeIfPresent(conversationId, (k, e) -> --e.references == 0 ? null : e);
     }
 
     private static final class ConversationLock {

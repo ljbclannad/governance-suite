@@ -11,87 +11,41 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * 随访任务服务
- */
 @Slf4j
 @Service
 public class FollowUpTaskService {
-
     @Autowired
     private FollowUpTaskMapper followUpTaskMapper;
 
-    /**
-     * 创建随访任务
-     */
     public FollowUpTask createTask(String customerId, String taskDescription, LocalDate dueDate, String createdBy) {
         String taskId = "FT" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-
-        FollowUpTask task = FollowUpTask.builder()
-                .taskId(taskId)
-                .customerId(customerId)
-                .taskDescription(taskDescription)
-                .dueDate(dueDate)
-                .status(FollowUpTask.TaskStatusEnum.PENDING)
-                .createdBy(createdBy)
-                .createdAt(LocalDateTime.now())
-                .build();
-
+        FollowUpTask task = FollowUpTask.builder().taskId(taskId).customerId(customerId)
+                .taskDescription(taskDescription).dueDate(dueDate).status(FollowUpTask.TaskStatusEnum.PENDING)
+                .createdBy(createdBy).createdAt(LocalDateTime.now()).build();
         followUpTaskMapper.insert(task);
         log.info("创建随访任务成功: taskId={}, customerId={}", taskId, customerId);
-
         return task;
     }
 
-    /**
-     * 根据任务ID查询
-     */
-    public FollowUpTask getByTaskId(String taskId) {
-        return followUpTaskMapper.findByTaskId(taskId);
-    }
+    public FollowUpTask getByTaskId(String taskId) { return followUpTaskMapper.findByTaskId(taskId); }
+    public List<FollowUpTask> getTasksByCustomerId(String customerId, int limit) { return followUpTaskMapper.findByCustomerId(customerId, limit); }
+    public List<FollowUpTask> getPendingTasks(String customerId) { return followUpTaskMapper.findByCustomerIdAndStatus(customerId, "PENDING"); }
 
-    /**
-     * 查询患者的随访任务
-     */
-    public List<FollowUpTask> getTasksByCustomerId(String customerId, int limit) {
-        return followUpTaskMapper.findByCustomerId(customerId, limit);
-    }
-
-    /**
-     * 查询患者的待处理任务
-     */
-    public List<FollowUpTask> getPendingTasks(String customerId) {
-        return followUpTaskMapper.findByCustomerIdAndStatus(customerId, "PENDING");
-    }
-
-    /**
-     * 完成任务
-     */
     public void completeTask(String taskId, String notes) {
-        FollowUpTask task = followUpTaskMapper.findByTaskId(taskId);
-        if (task != null) {
-            task.setStatus(FollowUpTask.TaskStatusEnum.COMPLETED);
-            task.setCompletedAt(LocalDateTime.now());
-            if (notes != null) {
-                task.setNotes(notes);
-            }
-            followUpTaskMapper.updateById(task);
-            log.info("完成随访任务: taskId={}", taskId);
-        }
+        updateStatus(taskId, FollowUpTask.TaskStatusEnum.COMPLETED, notes, true, "完成");
     }
 
-    /**
-     * 取消任务
-     */
     public void cancelTask(String taskId, String notes) {
+        updateStatus(taskId, FollowUpTask.TaskStatusEnum.CANCELLED, notes, false, "取消");
+    }
+
+    private void updateStatus(String taskId, FollowUpTask.TaskStatusEnum status, String notes, boolean completed, String label) {
         FollowUpTask task = followUpTaskMapper.findByTaskId(taskId);
-        if (task != null) {
-            task.setStatus(FollowUpTask.TaskStatusEnum.CANCELLED);
-            if (notes != null) {
-                task.setNotes(notes);
-            }
-            followUpTaskMapper.updateById(task);
-            log.info("取消随访任务: taskId={}", taskId);
-        }
+        if (task == null) return;
+        task.setStatus(status);
+        if (completed) task.setCompletedAt(LocalDateTime.now());
+        if (notes != null) task.setNotes(notes);
+        followUpTaskMapper.updateById(task);
+        log.info("{}随访任务: taskId={}", label, taskId);
     }
 }

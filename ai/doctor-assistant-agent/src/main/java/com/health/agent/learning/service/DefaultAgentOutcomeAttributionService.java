@@ -1,20 +1,5 @@
 package com.health.agent.learning.service;
 
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-
-import org.springframework.stereotype.Service;
-
-import com.alibaba.fastjson2.JSON;
-import com.alibaba.fastjson2.TypeReference;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.health.agent.learning.entity.AgentOutcomeAttributionEntity;
 import com.health.agent.learning.enums.AgentOutcomeLabel;
 import com.health.agent.learning.enums.AgentPrimaryCause;
@@ -22,313 +7,185 @@ import com.health.agent.learning.mapper.AgentOutcomeAttributionMapper;
 import com.health.agent.learning.model.AgentOutcomeAttribution;
 import com.health.agent.learning.model.AgentRunOutcome;
 import com.health.agent.learning.model.AgentRunStrategySnapshot;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import static com.health.agent.learning.service.LearningSupport.selectByRunId;
+import static com.health.agent.learning.service.LearningSupport.isBlank;
+import static com.health.agent.learning.service.LearningSupport.jsonOr;
+import static com.health.agent.learning.service.LearningSupport.parseList;
+import static com.health.agent.learning.service.LearningSupport.parseMap;
+import static com.health.agent.learning.service.LearningSupport.val;
 
 @Service
+@RequiredArgsConstructor
 public class DefaultAgentOutcomeAttributionService implements AgentOutcomeAttributionService {
-
-    private static final TypeReference<List<String>> STRING_LIST_TYPE = new TypeReference<>() {
-    };
-    private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
-    };
+    private static final Map<AgentPrimaryCause, Double> CONFIDENCE_DEFAULTS = Map.of(
+            AgentPrimaryCause.HUMAN_REJECTED, 0.99D, AgentPrimaryCause.RUNTIME_TIMEOUT, 0.95D,
+            AgentPrimaryCause.TOOL_UNRELIABLE, 0.88D, AgentPrimaryCause.PROMPT_WEAK, 0.90D,
+            AgentPrimaryCause.ROUTING_WEAK, 0.72D, AgentPrimaryCause.MEMORY_MISSING, 0.78D,
+            AgentPrimaryCause.MEMORY_NOISE, 0.68D);
 
     private final AgentOutcomeAttributionMapper mapper;
     private final AgentOutcomeRecorder outcomeRecorder;
     private final AgentRunStrategySnapshotRecorder strategySnapshotRecorder;
 
-    public DefaultAgentOutcomeAttributionService(
-            AgentOutcomeAttributionMapper mapper,
-            AgentOutcomeRecorder outcomeRecorder,
-            AgentRunStrategySnapshotRecorder strategySnapshotRecorder) {
-        this.mapper = mapper;
-        this.outcomeRecorder = outcomeRecorder;
-        this.strategySnapshotRecorder = strategySnapshotRecorder;
-    }
-
     @Override
     public void createOrUpdate(AgentOutcomeAttribution attribution) {
-        if (attribution == null || isBlank(attribution.getRunId())) {
-            return;
-        }
-        AgentOutcomeAttributionEntity existing = selectByRunId(attribution.getRunId()).orElse(null);
-        if (existing == null) {
-            AgentOutcomeAttributionEntity entity = toEntity(attribution);
-            LocalDateTime now = LocalDateTime.now();
-            entity.setCreatedAt(now);
-            entity.setUpdatedAt(now);
-            mapper.insert(entity);
-            return;
-        }
-        merge(existing, attribution);
-        existing.setUpdatedAt(LocalDateTime.now());
-        mapper.updateById(existing);
+        if (attribution == null || isBlank(attribution.getRunId())) return;
+        AgentOutcomeAttributionEntity existing = selectByRunId(mapper, AgentOutcomeAttributionEntity::getRunId, attribution.getRunId()).orElse(null);
+        LocalDateTime now = LocalDateTime.now();
+        AgentOutcomeAttributionEntity entity = existing != null ? existing : new AgentOutcomeAttributionEntity();
+        merge(entity, attribution);
+        if (existing == null) entity.setCreatedAt(now);
+        entity.setUpdatedAt(now);
+        if (existing == null) mapper.insert(entity);
+        else mapper.updateById(entity);
     }
 
     @Override
     public Optional<AgentOutcomeAttribution> findByRunId(String runId) {
-        return selectByRunId(runId).map(this::toModel);
+        return selectByRunId(mapper, AgentOutcomeAttributionEntity::getRunId, runId).map(this::toModel);
     }
 
     @Override
     public Optional<AgentOutcomeAttribution> recompute(String runId) {
-        if (isBlank(runId) || outcomeRecorder == null) {
-            return Optional.empty();
-        }
+        if (isBlank(runId) || outcomeRecorder == null) return Optional.empty();
         AgentRunOutcome outcome = outcomeRecorder.findByRunId(runId).orElse(null);
-        if (outcome == null) {
-            return Optional.empty();
-        }
-        AgentRunStrategySnapshot snapshot = strategySnapshotRecorder != null
-                ? strategySnapshotRecorder.findByRunId(runId).orElse(null)
-                : null;
-        AgentOutcomeAttribution attribution = resolveAttribution(outcome, snapshot);
+        if (outcome == null) return Optional.empty();
+        AgentRunStrategySnapshot snapshot = strategySnapshotRecorder != null ? strategySnapshotRecorder.findByRunId(runId).orElse(null) : null;
+        AgentPrimaryCause primaryCause = resolvePrimaryCause(outcome, snapshot);
+        List<String> secondary = resolveSecondaryCauses(primaryCause, outcome, snapshot);
+        AgentOutcomeAttribution attribution = AgentOutcomeAttribution.builder()
+                .runId(outcome.getRunId()).sessionId(outcome.getSessionId())
+                .scene(val(snapshot != null ? snapshot.getScene() : null, outcome.getScene()))
+                .taskType(val(snapshot != null ? snapshot.getTaskType() : null, outcome.getTaskType()))
+                .primaryCause(primaryCause).secondaryCauses(secondary)
+                .confidence(resolveConfidence(primaryCause, outcome, snapshot))
+                .evidenceSummary(buildEvidenceSummary(outcome, snapshot, primaryCause, secondary)).build();
         createOrUpdate(attribution);
         return Optional.of(attribution);
     }
 
-    private Optional<AgentOutcomeAttributionEntity> selectByRunId(String runId) {
-        if (isBlank(runId)) {
-            return Optional.empty();
-        }
-        LambdaQueryWrapper<AgentOutcomeAttributionEntity> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(AgentOutcomeAttributionEntity::getRunId, runId).last("LIMIT 1");
-        return Optional.ofNullable(mapper.selectOne(wrapper));
+    private void merge(AgentOutcomeAttributionEntity e, AgentOutcomeAttribution a) {
+        e.setRunId(val(e.getRunId(), a.getRunId()));
+        e.setSessionId(val(e.getSessionId(), a.getSessionId()));
+        e.setScene(val(e.getScene(), a.getScene()));
+        e.setTaskType(val(e.getTaskType(), a.getTaskType()));
+        e.setPrimaryCause(a.getPrimaryCause() != null ? a.getPrimaryCause().name() : e.getPrimaryCause());
+        e.setSecondaryCausesJson(jsonOr(e.getSecondaryCausesJson(), a.getSecondaryCauses()));
+        e.setConfidence(val(e.getConfidence(), a.getConfidence()));
+        e.setEvidenceSummaryJson(jsonOr(e.getEvidenceSummaryJson(), a.getEvidenceSummary()));
     }
 
-    private AgentOutcomeAttributionEntity toEntity(AgentOutcomeAttribution attribution) {
-        AgentOutcomeAttributionEntity entity = new AgentOutcomeAttributionEntity();
-        merge(entity, attribution);
-        return entity;
-    }
-
-    private void merge(AgentOutcomeAttributionEntity entity, AgentOutcomeAttribution attribution) {
-        entity.setRunId(valueOr(entity.getRunId(), attribution.getRunId()));
-        entity.setSessionId(valueOr(entity.getSessionId(), attribution.getSessionId()));
-        entity.setScene(valueOr(entity.getScene(), attribution.getScene()));
-        entity.setTaskType(valueOr(entity.getTaskType(), attribution.getTaskType()));
-        entity.setPrimaryCause(attribution.getPrimaryCause() != null
-                ? attribution.getPrimaryCause().name()
-                : entity.getPrimaryCause());
-        entity.setSecondaryCausesJson(jsonOr(entity.getSecondaryCausesJson(), attribution.getSecondaryCauses()));
-        entity.setConfidence(valueOr(entity.getConfidence(), attribution.getConfidence()));
-        entity.setEvidenceSummaryJson(jsonOr(entity.getEvidenceSummaryJson(), attribution.getEvidenceSummary()));
-    }
-
-    private AgentOutcomeAttribution toModel(AgentOutcomeAttributionEntity entity) {
+    private AgentOutcomeAttribution toModel(AgentOutcomeAttributionEntity e) {
         return AgentOutcomeAttribution.builder()
-                .runId(entity.getRunId())
-                .sessionId(entity.getSessionId())
-                .scene(entity.getScene())
-                .taskType(entity.getTaskType())
-                .primaryCause(entity.getPrimaryCause() != null ? AgentPrimaryCause.valueOf(entity.getPrimaryCause()) : null)
-                .secondaryCauses(parseStringList(entity.getSecondaryCausesJson()))
-                .confidence(entity.getConfidence())
-                .evidenceSummary(parseMap(entity.getEvidenceSummaryJson()))
-                .build();
+                .runId(e.getRunId()).sessionId(e.getSessionId()).scene(e.getScene()).taskType(e.getTaskType())
+                .primaryCause(e.getPrimaryCause() != null ? AgentPrimaryCause.valueOf(e.getPrimaryCause()) : null)
+                .secondaryCauses(parseList(e.getSecondaryCausesJson()))
+                .confidence(e.getConfidence()).evidenceSummary(parseMap(e.getEvidenceSummaryJson(), Map.of())).build();
     }
 
-    private AgentOutcomeAttribution resolveAttribution(AgentRunOutcome outcome, AgentRunStrategySnapshot snapshot) {
-        AgentPrimaryCause primaryCause = resolvePrimaryCause(outcome, snapshot);
-        List<String> secondaryCauses = resolveSecondaryCauses(primaryCause, outcome, snapshot);
-        return AgentOutcomeAttribution.builder()
-                .runId(outcome.getRunId())
-                .sessionId(outcome.getSessionId())
-                .scene(outcome.getScene() != null ? outcome.getScene() : snapshot != null ? snapshot.getScene() : null)
-                .taskType(outcome.getTaskType() != null ? outcome.getTaskType() : snapshot != null ? snapshot.getTaskType() : null)
-                .primaryCause(primaryCause)
-                .secondaryCauses(secondaryCauses)
-                .confidence(resolveConfidence(primaryCause, outcome, snapshot))
-                .evidenceSummary(buildEvidenceSummary(outcome, snapshot, primaryCause, secondaryCauses))
-                .build();
-    }
-
-    private AgentPrimaryCause resolvePrimaryCause(AgentRunOutcome outcome, AgentRunStrategySnapshot snapshot) {
-        if (outcome == null) {
-            return AgentPrimaryCause.UNKNOWN;
-        }
-        String errorCode = safeLower(outcome.getErrorCode());
-        String errorMessage = safeLower(outcome.getErrorMessage());
-        if (Boolean.TRUE.equals(outcome.getDoctorRejected())) {
-            return AgentPrimaryCause.HUMAN_REJECTED;
-        }
-        if (outcome.getOutcomeLabel() == AgentOutcomeLabel.FAILED_TIMEOUT
-                || errorCode.contains("timeout")
-                || errorMessage.contains("timeout")
-                || errorMessage.contains("超时")) {
+    private AgentPrimaryCause resolvePrimaryCause(AgentRunOutcome o, AgentRunStrategySnapshot s) {
+        String code = o.getErrorCode() == null ? "" : o.getErrorCode().toLowerCase();
+        String msg = o.getErrorMessage() == null ? "" : o.getErrorMessage().toLowerCase();
+        AgentOutcomeLabel label = o.getOutcomeLabel();
+        if (Boolean.TRUE.equals(o.getDoctorRejected())) return AgentPrimaryCause.HUMAN_REJECTED;
+        if (label == AgentOutcomeLabel.FAILED_TIMEOUT || code.contains("timeout") || msg.contains("timeout") || msg.contains("超时")) {
             return AgentPrimaryCause.RUNTIME_TIMEOUT;
         }
-        if (outcome.getOutcomeLabel() == AgentOutcomeLabel.FAILED_TOOL_ERROR
-                || nonNegative(outcome.getToolErrorCount()) > 0
-                || errorCode.contains("tool")
-                || errorMessage.contains("tool")) {
+        if (label == AgentOutcomeLabel.FAILED_TOOL_ERROR || nonNeg(o.getToolErrorCount()) > 0 || code.contains("tool") || msg.contains("tool")) {
             return AgentPrimaryCause.TOOL_UNRELIABLE;
         }
-        if (outcome.getOutcomeLabel() == AgentOutcomeLabel.FAILED_PROTOCOL_ERROR
-                || errorMessage.contains("协议")
-                || errorMessage.contains("json")) {
+        if (label == AgentOutcomeLabel.FAILED_PROTOCOL_ERROR || msg.contains("协议") || msg.contains("json")) {
             return AgentPrimaryCause.PROMPT_WEAK;
         }
-        if (Boolean.FALSE.equals(outcome.getEvidenceSufficient())
-                || outcome.getOutcomeLabel() == AgentOutcomeLabel.MANUAL_REVIEW_REQUIRED
-                || isEvidenceLight(snapshot)) {
+        if (Boolean.FALSE.equals(o.getEvidenceSufficient()) || label == AgentOutcomeLabel.MANUAL_REVIEW_REQUIRED || isEvidenceLight(s)) {
             return AgentPrimaryCause.INSUFFICIENT_EVIDENCE;
         }
-        if (isRoutingWeak(snapshot)) {
-            return AgentPrimaryCause.ROUTING_WEAK;
-        }
-        if (isMemoryMissing(snapshot)) {
-            return AgentPrimaryCause.MEMORY_MISSING;
-        }
-        if (isMemoryNoise(snapshot)) {
-            return AgentPrimaryCause.MEMORY_NOISE;
-        }
-        if (outcome.getOutcomeLabel() == AgentOutcomeLabel.SUCCESS_WITH_FALLBACK) {
-            return isRoutingWeak(snapshot) ? AgentPrimaryCause.ROUTING_WEAK : AgentPrimaryCause.PROMPT_WEAK;
+        if (isRoutingWeak(s)) return AgentPrimaryCause.ROUTING_WEAK;
+        if (isMemoryMissing(s)) return AgentPrimaryCause.MEMORY_MISSING;
+        if (isMemoryNoise(s)) return AgentPrimaryCause.MEMORY_NOISE;
+        if (label == AgentOutcomeLabel.SUCCESS_WITH_FALLBACK) {
+            return isRoutingWeak(s) ? AgentPrimaryCause.ROUTING_WEAK : AgentPrimaryCause.PROMPT_WEAK;
         }
         return AgentPrimaryCause.UNKNOWN;
     }
 
-    private List<String> resolveSecondaryCauses(
-            AgentPrimaryCause primaryCause,
-            AgentRunOutcome outcome,
-            AgentRunStrategySnapshot snapshot) {
+    private List<String> resolveSecondaryCauses(AgentPrimaryCause primary, AgentRunOutcome o, AgentRunStrategySnapshot s) {
         List<String> secondary = new ArrayList<>();
-        addSecondary(secondary, primaryCause, isRoutingWeak(snapshot), AgentPrimaryCause.ROUTING_WEAK);
-        addSecondary(secondary, primaryCause, isMemoryMissing(snapshot), AgentPrimaryCause.MEMORY_MISSING);
-        addSecondary(secondary, primaryCause, isMemoryNoise(snapshot), AgentPrimaryCause.MEMORY_NOISE);
-        addSecondary(secondary, primaryCause,
-                Boolean.FALSE.equals(outcome != null ? outcome.getEvidenceSufficient() : null) || isEvidenceLight(snapshot),
-                AgentPrimaryCause.INSUFFICIENT_EVIDENCE);
-        addSecondary(secondary, primaryCause,
-                outcome != null && outcome.getOutcomeLabel() == AgentOutcomeLabel.FAILED_PROTOCOL_ERROR,
-                AgentPrimaryCause.PROMPT_WEAK);
-        addSecondary(secondary, primaryCause,
-                outcome != null && (outcome.getOutcomeLabel() == AgentOutcomeLabel.FAILED_TOOL_ERROR
-                        || nonNegative(outcome.getToolErrorCount()) > 0),
-                AgentPrimaryCause.TOOL_UNRELIABLE);
+        addSecondary(secondary, primary, isRoutingWeak(s), AgentPrimaryCause.ROUTING_WEAK);
+        addSecondary(secondary, primary, isMemoryMissing(s), AgentPrimaryCause.MEMORY_MISSING);
+        addSecondary(secondary, primary, isMemoryNoise(s), AgentPrimaryCause.MEMORY_NOISE);
+        addSecondary(secondary, primary, Boolean.FALSE.equals(o.getEvidenceSufficient()) || isEvidenceLight(s), AgentPrimaryCause.INSUFFICIENT_EVIDENCE);
+        addSecondary(secondary, primary, o.getOutcomeLabel() == AgentOutcomeLabel.FAILED_PROTOCOL_ERROR, AgentPrimaryCause.PROMPT_WEAK);
+        addSecondary(secondary, primary, o.getOutcomeLabel() == AgentOutcomeLabel.FAILED_TOOL_ERROR || nonNeg(o.getToolErrorCount()) > 0, AgentPrimaryCause.TOOL_UNRELIABLE);
         return secondary;
     }
 
-    private void addSecondary(List<String> secondary, AgentPrimaryCause primaryCause, boolean condition, AgentPrimaryCause cause) {
-        if (condition && cause != null && cause != primaryCause && !secondary.contains(cause.name())) {
-            secondary.add(cause.name());
-        }
+    private void addSecondary(List<String> list, AgentPrimaryCause primary, boolean cond, AgentPrimaryCause cause) {
+        if (cond && cause != primary && !list.contains(cause.name())) list.add(cause.name());
     }
 
-    private Double resolveConfidence(
-            AgentPrimaryCause primaryCause,
-            AgentRunOutcome outcome,
-            AgentRunStrategySnapshot snapshot) {
-        return switch (primaryCause) {
-            case HUMAN_REJECTED -> 0.99D;
-            case RUNTIME_TIMEOUT -> 0.95D;
-            case TOOL_UNRELIABLE -> 0.88D;
-            case PROMPT_WEAK -> 0.90D;
-            case INSUFFICIENT_EVIDENCE -> isEvidenceLight(snapshot) ? 0.84D : 0.76D;
-            case ROUTING_WEAK -> 0.72D;
-            case MEMORY_MISSING -> 0.78D;
-            case MEMORY_NOISE -> 0.68D;
-            case UNKNOWN -> outcome != null && outcome.getOutcomeLabel() == AgentOutcomeLabel.SUCCESS ? 0.40D : 0.55D;
-        };
+    private Double resolveConfidence(AgentPrimaryCause primary, AgentRunOutcome o, AgentRunStrategySnapshot s) {
+        if (primary == AgentPrimaryCause.INSUFFICIENT_EVIDENCE) return isEvidenceLight(s) ? 0.84D : 0.76D;
+        if (primary == AgentPrimaryCause.UNKNOWN) return o.getOutcomeLabel() == AgentOutcomeLabel.SUCCESS ? 0.40D : 0.55D;
+        return CONFIDENCE_DEFAULTS.get(primary);
     }
 
-    private Map<String, Object> buildEvidenceSummary(
-            AgentRunOutcome outcome,
-            AgentRunStrategySnapshot snapshot,
-            AgentPrimaryCause primaryCause,
-            List<String> secondaryCauses) {
-        Map<String, Object> evidence = new LinkedHashMap<>();
-        evidence.put("outcomeLabel", outcome != null && outcome.getOutcomeLabel() != null ? outcome.getOutcomeLabel().name() : null);
-        evidence.put("finalStatus", outcome != null ? outcome.getFinalStatus() : null);
-        evidence.put("errorCode", outcome != null ? outcome.getErrorCode() : null);
-        evidence.put("errorMessage", outcome != null ? outcome.getErrorMessage() : null);
-        evidence.put("fallbackUsed", outcome != null ? outcome.getFallbackUsed() : null);
-        evidence.put("manualReviewRequired", outcome != null ? outcome.getManualReviewRequired() : null);
-        evidence.put("doctorRejected", outcome != null ? outcome.getDoctorRejected() : null);
-        evidence.put("toolErrorCount", outcome != null ? outcome.getToolErrorCount() : null);
-        evidence.put("promptVersion", snapshot != null ? snapshot.getPromptVersion() : null);
-        evidence.put("selectorVersion", snapshot != null ? snapshot.getSelectorVersion() : null);
-        evidence.put("selectedAgentIds", snapshot != null ? snapshot.getSelectedAgentIds() : List.of());
-        evidence.put("toolSequence", snapshot != null ? snapshot.getToolSequence() : List.of());
-        evidence.put("memoryRetrievalCount", snapshot != null ? snapshot.getMemoryRetrievalCount() : null);
-        evidence.put("primaryCause", primaryCause != null ? primaryCause.name() : null);
-        evidence.put("secondaryCauses", secondaryCauses != null ? secondaryCauses : List.of());
-        return evidence;
+    private Map<String, Object> buildEvidenceSummary(AgentRunOutcome o, AgentRunStrategySnapshot s,
+                                                     AgentPrimaryCause primary, List<String> secondary) {
+        Map<String, Object> ev = new LinkedHashMap<>();
+        ev.put("outcomeLabel", o.getOutcomeLabel() != null ? o.getOutcomeLabel().name() : null);
+        ev.put("finalStatus", o.getFinalStatus());
+        ev.put("errorCode", o.getErrorCode());
+        ev.put("errorMessage", o.getErrorMessage());
+        ev.put("fallbackUsed", o.getFallbackUsed());
+        ev.put("manualReviewRequired", o.getManualReviewRequired());
+        ev.put("doctorRejected", o.getDoctorRejected());
+        ev.put("toolErrorCount", o.getToolErrorCount());
+        ev.put("promptVersion", s != null ? s.getPromptVersion() : null);
+        ev.put("selectorVersion", s != null ? s.getSelectorVersion() : null);
+        ev.put("selectedAgentIds", s != null ? s.getSelectedAgentIds() : List.of());
+        ev.put("toolSequence", s != null ? s.getToolSequence() : List.of());
+        ev.put("memoryRetrievalCount", s != null ? s.getMemoryRetrievalCount() : null);
+        ev.put("primaryCause", primary.name());
+        ev.put("secondaryCauses", secondary);
+        return ev;
     }
 
-    private boolean isRoutingWeak(AgentRunStrategySnapshot snapshot) {
-        if (snapshot == null || snapshot.getSelectedAgentIds() == null || snapshot.getSelectedAgentIds().isEmpty()) {
-            return false;
-        }
+    private boolean isRoutingWeak(AgentRunStrategySnapshot s) {
+        if (s == null || s.getSelectedAgentIds() == null || s.getSelectedAgentIds().isEmpty()) return false;
         Set<String> selected = new LinkedHashSet<>();
-        snapshot.getSelectedAgentIds().stream()
-                .filter(value -> value != null && !value.isBlank())
-                .forEach(selected::add);
-        boolean carePlanningOnly = selected.size() == 1 && selected.contains("doctor.CarePlanningAgent");
-        boolean noToolsExecuted = snapshot.getToolSequence() == null || snapshot.getToolSequence().isEmpty();
-        return carePlanningOnly && noToolsExecuted;
+        s.getSelectedAgentIds().stream().filter(v -> !isBlank(v)).forEach(selected::add);
+        boolean careOnly = selected.size() == 1 && selected.contains("doctor.CarePlanningAgent");
+        return careOnly && (s.getToolSequence() == null || s.getToolSequence().isEmpty());
     }
 
-    private boolean isMemoryMissing(AgentRunStrategySnapshot snapshot) {
-        if (snapshot == null || snapshot.getMemoryProfile() == null) {
-            return true;
-        }
-        Map<String, Object> profile = snapshot.getMemoryProfile();
-        return !asBoolean(profile.get("hasMemorySnapshot"))
-                && !asBoolean(profile.get("hasChatHistory"))
-                && !asBoolean(profile.get("hasProfileSnapshot"));
+    private boolean isMemoryMissing(AgentRunStrategySnapshot s) {
+        if (s == null || s.getMemoryProfile() == null) return true;
+        Map<String, Object> p = s.getMemoryProfile();
+        return !asBool(p.get("hasMemorySnapshot")) && !asBool(p.get("hasChatHistory")) && !asBool(p.get("hasProfileSnapshot"));
     }
 
-    private boolean isMemoryNoise(AgentRunStrategySnapshot snapshot) {
-        return snapshot != null
-                && nonNegative(snapshot.getMemoryRetrievalCount()) >= 8
-                && snapshot.getMemoryProfile() != null
-                && asBoolean(snapshot.getMemoryProfile().get("hasLongTermMemories"));
+    private boolean isMemoryNoise(AgentRunStrategySnapshot s) {
+        return s != null && nonNeg(s.getMemoryRetrievalCount()) >= 8
+                && s.getMemoryProfile() != null && asBool(s.getMemoryProfile().get("hasLongTermMemories"));
     }
 
-    private boolean isEvidenceLight(AgentRunStrategySnapshot snapshot) {
-        if (snapshot == null) {
-            return true;
-        }
-        int toolCount = snapshot.getToolSequence() != null ? snapshot.getToolSequence().size() : 0;
-        int memoryCount = nonNegative(snapshot.getMemoryRetrievalCount());
-        return toolCount == 0 && memoryCount == 0;
+    private boolean isEvidenceLight(AgentRunStrategySnapshot s) {
+        return s == null || ((s.getToolSequence() == null || s.getToolSequence().isEmpty()) && nonNeg(s.getMemoryRetrievalCount()) == 0);
     }
 
-    private boolean asBoolean(Object value) {
-        return value instanceof Boolean bool && bool;
-    }
-
-    private int nonNegative(Integer value) {
-        return value != null ? value : 0;
-    }
-
-    private String safeLower(String value) {
-        return value == null ? "" : value.toLowerCase();
-    }
-
-    private String jsonOr(String current, Object next) {
-        return next != null ? JSON.toJSONString(next) : current;
-    }
-
-    private List<String> parseStringList(String json) {
-        if (isBlank(json)) {
-            return Collections.emptyList();
-        }
-        return JSON.parseObject(json, STRING_LIST_TYPE);
-    }
-
-    private Map<String, Object> parseMap(String json) {
-        if (isBlank(json)) {
-            return Collections.emptyMap();
-        }
-        return JSON.parseObject(json, MAP_TYPE);
-    }
-
-    private <T> T valueOr(T current, T next) {
-        return next != null ? next : current;
-    }
-
-    private boolean isBlank(String value) {
-        return value == null || value.isBlank();
-    }
+    private boolean asBool(Object v) { return v instanceof Boolean b && b; }
+    private int nonNeg(Integer v) { return v != null ? v : 0; }
 }

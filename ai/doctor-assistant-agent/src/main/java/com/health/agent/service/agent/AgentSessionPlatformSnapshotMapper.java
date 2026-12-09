@@ -4,265 +4,91 @@ import com.health.agent.model.AgentSession;
 import com.health.agent.model.PendingTask;
 import com.health.agent.model.SessionStatus;
 import com.health.agent.model.TaskStatus;
-import com.lx.governance.agentplatform.model.ApprovalStatus;
-import com.lx.governance.agentplatform.model.ApprovalTask;
-import com.lx.governance.agentplatform.model.Run;
-import com.lx.governance.agentplatform.model.RunEvent;
-import com.lx.governance.agentplatform.model.RunEventType;
-import com.lx.governance.agentplatform.model.RunPersistenceSnapshot;
-import com.lx.governance.agentplatform.model.RunStatus;
-import com.lx.governance.agentplatform.model.RunStep;
-import com.lx.governance.agentplatform.model.RunType;
+import com.lx.governance.agentplatform.model.*;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
+import java.util.*;
 
-/**
- * 将 doctor 场景遗留表投影为平台统一 run 持久化快照。
- */
+import static com.health.agent.service.agent.PlatformMappingSupport.*;
+
 @Component
 public class AgentSessionPlatformSnapshotMapper {
-
-    public RunPersistenceSnapshot toSnapshot(
-        AgentSession session,
-        List<PendingTask> pendingTasks,
-        String workflowId,
-        String agentId
-    ) {
-        Objects.requireNonNull(session, "session must not be null");
-        List<PendingTask> safePendingTasks = pendingTasks != null ? pendingTasks : List.of();
-        RunStatus runStatus = toRunStatus(session.getStatus(), safePendingTasks);
-
-        Run.RunBuilder runBuilder = Run.builder()
-            .runId(session.getId())
-            .sessionId(session.getId())
-            .workflowId(workflowId)
-            .agentId(agentId)
-            .runType(RunType.TASK)
-            .status(runStatus)
-            .input(buildInput(session))
-            .output(buildOutput(session))
-            .createdAt(toEpochMillis(session.getCreatedAt()))
-            .startedAt(toEpochMillis(session.getCreatedAt()))
-            .endedAt(resolveEndedAt(session, runStatus));
-
-        RunStep currentStep = buildCurrentStep(session, runStatus, agentId);
-        if (currentStep != null) {
-            runBuilder.step(currentStep);
+    public RunPersistenceSnapshot toSnapshot(AgentSession s, List<PendingTask> pendingTasks, String workflowId, String agentId) {
+        Objects.requireNonNull(s, "session must not be null");
+        List<PendingTask> tasks = pendingTasks != null ? pendingTasks : List.of();
+        RunStatus status = toRunStatus(s.getStatus(), tasks);
+        Long createdAt = toEpochMillis(s.getCreatedAt());
+        Long endedAt = (status == RunStatus.COMPLETED || status == RunStatus.FAILED)
+                ? (toEpochMillis(s.getCompletedAt()) != null ? toEpochMillis(s.getCompletedAt()) : toEpochMillis(s.getUpdatedAt()))
+                : null;
+        Map<String, Object> output = linkedMap("finalAnswer", s.getFinalAnswer(), "errorMessage", s.getErrorMessage());
+        Map<String, Object> input = linkedMap("customerId", s.getCustomerId(), "doctorId", s.getDoctorId(),
+                "goal", s.getGoal(), "historyJson", s.getHistoryJson(), "messagesJson", s.getMessagesJson(),
+                "contextJson", s.getContextJson(), "currentStep", s.getCurrentStep());
+        Run.RunBuilder run = Run.builder().runId(s.getId()).sessionId(s.getId()).workflowId(workflowId)
+                .agentId(agentId).runType(RunType.TASK).status(status).input(input).output(output)
+                .createdAt(createdAt).startedAt(createdAt).endedAt(endedAt);
+        if (s.getCurrentStep() != null) {
+            run.step(RunStep.builder().stepIndex(s.getCurrentStep()).stepId(s.getId() + ":step:" + s.getCurrentStep())
+                    .nodeType("react_loop").nodeName("doctor-session-loop").agentId(agentId).status(status)
+                    .input(Map.of("goal", s.getGoal() != null ? s.getGoal() : "")).output(output)
+                    .errorMessage(s.getErrorMessage()).startedAt(createdAt).endedAt(endedAt).build());
         }
-        buildEvents(session, safePendingTasks, runStatus).forEach(runBuilder::event);
-
-        RunPersistenceSnapshot.RunPersistenceSnapshotBuilder snapshotBuilder = RunPersistenceSnapshot.builder()
-            .run(runBuilder.build())
-            .legacyRunTable("agent_session")
-            .legacyRunId(session.getId())
-            .legacyApprovalTable("agent_pending_task");
-
-        for (PendingTask pendingTask : safePendingTasks) {
-            snapshotBuilder.approvalTask(toApprovalTask(pendingTask));
-            if (pendingTask.getId() != null) {
-                snapshotBuilder.legacyApprovalId(String.valueOf(pendingTask.getId()));
-            }
+        buildEvents(s, tasks, status, createdAt).forEach(run::event);
+        var builder = RunPersistenceSnapshot.builder().run(run.build())
+                .legacyRunTable("agent_session").legacyRunId(s.getId()).legacyApprovalTable("agent_pending_task");
+        for (PendingTask pt : tasks) {
+            builder.approvalTask(toApprovalTask(pt));
+            if (pt.getId() != null) builder.legacyApprovalId(String.valueOf(pt.getId()));
         }
-
-        return snapshotBuilder.build();
+        return builder.build();
     }
 
-    private Map<String, Object> buildInput(AgentSession session) {
-        Map<String, Object> input = new LinkedHashMap<>();
-        input.put("customerId", session.getCustomerId());
-        input.put("doctorId", session.getDoctorId());
-        input.put("goal", session.getGoal());
-        input.put("historyJson", session.getHistoryJson());
-        input.put("messagesJson", session.getMessagesJson());
-        input.put("contextJson", session.getContextJson());
-        input.put("currentStep", session.getCurrentStep());
-        return input;
-    }
-
-    private Map<String, Object> buildOutput(AgentSession session) {
-        Map<String, Object> output = new LinkedHashMap<>();
-        output.put("finalAnswer", session.getFinalAnswer());
-        output.put("errorMessage", session.getErrorMessage());
-        return output;
-    }
-
-    private RunStep buildCurrentStep(AgentSession session, RunStatus runStatus, String agentId) {
-        if (session.getCurrentStep() == null) {
-            return null;
-        }
-        return RunStep.builder()
-            .stepIndex(session.getCurrentStep())
-            .stepId(session.getId() + ":step:" + session.getCurrentStep())
-            .nodeType("react_loop")
-            .nodeName("doctor-session-loop")
-            .agentId(agentId)
-            .status(runStatus)
-            .input(Map.of("goal", defaultString(session.getGoal())))
-            .output(buildOutput(session))
-            .errorMessage(session.getErrorMessage())
-            .startedAt(toEpochMillis(session.getCreatedAt()))
-            .endedAt(resolveEndedAt(session, runStatus))
-            .build();
-    }
-
-    private List<RunEvent> buildEvents(AgentSession session, List<PendingTask> pendingTasks, RunStatus runStatus) {
+    private List<RunEvent> buildEvents(AgentSession s, List<PendingTask> tasks, RunStatus status, Long createdAt) {
         List<RunEvent> events = new ArrayList<>();
-        Long createdAt = toEpochMillis(session.getCreatedAt());
-        Long updatedAt = toEpochMillis(session.getUpdatedAt());
-        Long completedAt = toEpochMillis(session.getCompletedAt());
-
+        Long updatedAt = toEpochMillis(s.getUpdatedAt()), completedAt = toEpochMillis(s.getCompletedAt());
         if (createdAt != null) {
-            events.add(buildEvent(session.getId(), null, RunEventType.RUN_CREATED, "legacy session created", createdAt,
-                payloadOf(
-                    "customerId", session.getCustomerId(),
-                    "doctorId", session.getDoctorId(),
-                    "goal", session.getGoal())));
-            events.add(buildEvent(session.getId(), null, RunEventType.RUN_STARTED, "legacy session started", createdAt,
-                payloadOf("currentStep", session.getCurrentStep())));
+            events.add(event(s.getId(), RunEventType.RUN_CREATED, "legacy session created", createdAt,
+                    payloadOf("customerId", s.getCustomerId(), "doctorId", s.getDoctorId(), "goal", s.getGoal())));
+            events.add(event(s.getId(), RunEventType.RUN_STARTED, "legacy session started", createdAt,
+                    payloadOf("currentStep", s.getCurrentStep())));
         }
-        if (runStatus == RunStatus.WAITING_APPROVAL) {
-            Long suspendedAt = pendingTasks.stream()
-                .map(PendingTask::getCreatedAt)
-                .filter(Objects::nonNull)
-                .min(LocalDateTime::compareTo)
-                .map(this::toEpochMillis)
-                .orElse(updatedAt != null ? updatedAt : createdAt);
-            events.add(buildEvent(session.getId(), null, RunEventType.WAITING_APPROVAL, "waiting approval", suspendedAt,
-                payloadOf("pendingTasks", summarizePendingTasks(pendingTasks))));
+        if (status == RunStatus.WAITING_APPROVAL) {
+            Long suspendedAt = tasks.stream().map(PendingTask::getCreatedAt).filter(Objects::nonNull)
+                    .min(LocalDateTime::compareTo).map(PlatformMappingSupport::toEpochMillis)
+                    .orElse(updatedAt != null ? updatedAt : createdAt);
+            List<Map<String, Object>> pending = tasks.stream().filter(Objects::nonNull)
+                    .map(t -> linkedMap("taskId", t.getId(), "toolName", t.getToolName(),
+                            "toolDescription", t.getToolDescription(), "reason", t.getReason(), "status", t.getStatus()))
+                    .toList();
+            events.add(event(s.getId(), RunEventType.WAITING_APPROVAL, "waiting approval", suspendedAt, payloadOf("pendingTasks", pending)));
         }
-        if (runStatus == RunStatus.COMPLETED) {
-            events.add(buildEvent(session.getId(), null, RunEventType.RUN_COMPLETED, "legacy session completed",
-                completedAt != null ? completedAt : updatedAt,
-                payloadOf("finalAnswer", session.getFinalAnswer())));
-        } else if (runStatus == RunStatus.FAILED) {
-            events.add(buildEvent(session.getId(), null, RunEventType.RUN_FAILED, "legacy session failed",
-                completedAt != null ? completedAt : updatedAt,
-                payloadOf("errorMessage", session.getErrorMessage())));
+        if (status == RunStatus.COMPLETED) {
+            events.add(event(s.getId(), RunEventType.RUN_COMPLETED, "legacy session completed",
+                    completedAt != null ? completedAt : updatedAt, payloadOf("finalAnswer", s.getFinalAnswer())));
+        } else if (status == RunStatus.FAILED) {
+            events.add(event(s.getId(), RunEventType.RUN_FAILED, "legacy session failed",
+                    completedAt != null ? completedAt : updatedAt, payloadOf("errorMessage", s.getErrorMessage())));
         }
         return events;
     }
 
-    private RunEvent buildEvent(
-            String runId,
-            String stepId,
-            RunEventType eventType,
-            String message,
-            Long createdAt,
-            Map<String, Object> payload) {
-        return RunEvent.builder()
-            .eventId(runId + ":" + eventType.name() + ":" + defaultLong(createdAt))
-            .runId(runId)
-            .stepId(stepId)
-            .eventType(eventType)
-            .message(message)
-            .payload(payload)
-            .createdAt(createdAt)
-            .build();
+    private RunEvent event(String runId, RunEventType type, String msg, Long ts, Map<String, Object> payload) {
+        return RunEvent.builder().eventId(runId + ":" + type.name() + ":" + (ts != null ? ts : 0L))
+                .runId(runId).eventType(type).message(msg).payload(payload).createdAt(ts).build();
     }
 
-    private List<Map<String, Object>> summarizePendingTasks(List<PendingTask> pendingTasks) {
-        return pendingTasks.stream()
-            .filter(Objects::nonNull)
-            .map(task -> {
-                Map<String, Object> summary = new LinkedHashMap<>();
-                summary.put("taskId", task.getId());
-                summary.put("toolName", task.getToolName());
-                summary.put("toolDescription", task.getToolDescription());
-                summary.put("reason", task.getReason());
-                summary.put("status", task.getStatus());
-                return summary;
-            })
-            .collect(Collectors.toList());
-    }
-
-    private Map<String, Object> payloadOf(Object... keyValues) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        for (int i = 0; i + 1 < keyValues.length; i += 2) {
-            Object key = keyValues[i];
-            Object value = keyValues[i + 1];
-            if (key != null && value != null) {
-                payload.put(String.valueOf(key), value);
-            }
-        }
-        return payload;
-    }
-
-    private ApprovalTask toApprovalTask(PendingTask pendingTask) {
-        return ApprovalTask.builder()
-            .approvalTaskId(pendingTask.getId() != null ? String.valueOf(pendingTask.getId()) : null)
-            .runId(pendingTask.getAgentSessionId())
-            .taskKey(pendingTask.getToolName())
-            .taskName(pendingTask.getToolDescription())
-            .reason(pendingTask.getReason())
-            .assigneeId(pendingTask.getDoctorId())
-            .status(toApprovalStatus(pendingTask.getStatus()))
-            .createdAt(toEpochMillis(pendingTask.getCreatedAt()))
-            .expireAt(toEpochMillis(pendingTask.getExpireAt()))
-            .build();
-    }
-
-    private RunStatus toRunStatus(String sessionStatus, List<PendingTask> pendingTasks) {
-        if (pendingTasks.stream().anyMatch(this::isPendingApproval)) {
-            return RunStatus.WAITING_APPROVAL;
-        }
-        if (sessionStatus == null || sessionStatus.isBlank()) {
-            return RunStatus.PENDING;
-        }
+    private RunStatus toRunStatus(String status, List<PendingTask> tasks) {
+        if (tasks.stream().anyMatch(t -> t != null && TaskStatus.PENDING.name().equalsIgnoreCase(t.getStatus()))) return RunStatus.WAITING_APPROVAL;
+        if (status == null || status.isBlank()) return RunStatus.PENDING;
         try {
-            return switch (SessionStatus.valueOf(sessionStatus)) {
+            return switch (SessionStatus.valueOf(status)) {
                 case RUNNING -> RunStatus.RUNNING;
                 case PAUSED -> RunStatus.WAITING_APPROVAL;
                 case COMPLETED -> RunStatus.COMPLETED;
                 case FAILED -> RunStatus.FAILED;
             };
-        } catch (IllegalArgumentException ignore) {
-            return RunStatus.PENDING;
-        }
-    }
-
-    private boolean isPendingApproval(PendingTask pendingTask) {
-        return pendingTask != null && TaskStatus.PENDING.name().equalsIgnoreCase(pendingTask.getStatus());
-    }
-
-    private ApprovalStatus toApprovalStatus(String status) {
-        if (status == null || status.isBlank()) {
-            return ApprovalStatus.PENDING;
-        }
-        try {
-            return ApprovalStatus.valueOf(status);
-        } catch (IllegalArgumentException ignore) {
-            return ApprovalStatus.PENDING;
-        }
-    }
-
-    private Long resolveEndedAt(AgentSession session, RunStatus runStatus) {
-        if (runStatus == RunStatus.COMPLETED || runStatus == RunStatus.FAILED) {
-            Long completedAt = toEpochMillis(session.getCompletedAt());
-            return completedAt != null ? completedAt : toEpochMillis(session.getUpdatedAt());
-        }
-        return null;
-    }
-
-    private Long toEpochMillis(LocalDateTime time) {
-        if (time == null) {
-            return null;
-        }
-        return time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-    }
-
-    private String defaultString(String value) {
-        return value != null ? value : "";
-    }
-
-    private long defaultLong(Long value) {
-        return value != null ? value : 0L;
+        } catch (IllegalArgumentException ignore) { return RunStatus.PENDING; }
     }
 }

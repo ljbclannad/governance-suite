@@ -16,7 +16,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
-/** 医生批准后，站内收件箱与审批记录在同一次数据库提交中生效。 */
 @Service
 @RequiredArgsConstructor
 public class HighRiskFollowUpService {
@@ -32,6 +31,7 @@ public class HighRiskFollowUpService {
 
     public record Receipt(long taskId, String status) {}
     public record InboxMessage(long receiptId, String message, LocalDateTime deliveredAt) {}
+    public record ReviewProgress(String status, boolean delivered) {}
 
     @Transactional
     public Receipt open(String customerId, String requestId, String conversationId, String evidence, String doctorId) {
@@ -51,7 +51,6 @@ public class HighRiskFollowUpService {
             }
             return new Receipt(taskId, task.getStatus());
         }
-
         var session = sessions.createSession(customerId, doctorId, TITLE, conversationId);
         var task = PendingTask.builder().agentSessionId(session.getId()).customerId(customerId).doctorId(doctorId)
                 .toolName(TOOL).toolDescription(TITLE).reason("患者消息命中高风险规则，请核实原文并决定是否发送站内提醒")
@@ -67,43 +66,25 @@ public class HighRiskFollowUpService {
 
     @Transactional
     public Receipt review(long taskId, String doctorId, boolean approve, String comment) {
-        // 与创建流程以同一行串行化。重复审批可以安全回放，互斥决定只能成功一个。
         var ids = jdbc.queryForList("SELECT pending_task_id FROM agent_follow_up_reminder WHERE pending_task_id = ? FOR UPDATE",
                 Long.class, taskId);
-        if (ids.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "随访任务不存在");
-        }
+        if (ids.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "随访任务不存在");
         PendingTask task = tasks.getById(taskId);
-        if (!task.getDoctorId().equals(doctorId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅责任医生可处理此提醒");
-        }
+        if (!task.getDoctorId().equals(doctorId)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "仅责任医生可处理此提醒");
         String decision = (approve ? TaskStatus.APPROVED : TaskStatus.REJECTED).name();
-        if (decision.equals(task.getStatus())) {
-            return new Receipt(taskId, decision);
-        }
-        if (!TaskStatus.PENDING.name().equals(task.getStatus())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "此提醒已有审批决定");
-        }
-        if (!approve && (comment == null || comment.isBlank())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请填写拒绝理由");
-        }
-        // 这是工作台的站内投递。只写真实审批和投递审计，避免生成模型运行的结果与归因。
+        if (decision.equals(task.getStatus())) return new Receipt(taskId, decision);
+        if (!TaskStatus.PENDING.name().equals(task.getStatus())) throw new ResponseStatusException(HttpStatus.CONFLICT, "此提醒已有审批决定");
+        if (!approve && (comment == null || comment.isBlank())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请填写拒绝理由");
         int changed = jdbc.update("""
                 UPDATE agent_pending_task SET status = ?, review_comment = ?, reviewed_at = CURRENT_TIMESTAMP
                 WHERE id = ? AND tool_name = ? AND status = 'PENDING'
                 """, decision, comment, taskId, TOOL);
-        if (changed != 1) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "随访审批状态已变更");
-        }
+        if (changed != 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "随访审批状态已变更");
         audit.recordTaskReview(taskId, decision, comment);
-        if (approve) {
-            jdbc.update("UPDATE agent_follow_up_reminder SET delivered_at = CURRENT_TIMESTAMP(6) WHERE pending_task_id = ?", taskId);
-        }
+        if (approve) jdbc.update("UPDATE agent_follow_up_reminder SET delivered_at = CURRENT_TIMESTAMP(6) WHERE pending_task_id = ?", taskId);
         sessions.completeSession(task.getAgentSessionId(), List.of());
         return new Receipt(taskId, decision);
     }
-
-    public record ReviewProgress(String status, boolean delivered) {}
 
     public ReviewProgress latestProgress(String customerId, String conversationId) {
         var rows = jdbc.query("""

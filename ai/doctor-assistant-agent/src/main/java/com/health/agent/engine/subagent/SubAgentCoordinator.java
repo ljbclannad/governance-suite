@@ -3,50 +3,33 @@ package com.health.agent.engine.subagent;
 import com.health.agent.dto.patient.TaskType;
 import com.health.agent.model.AgentContext;
 import com.health.agent.model.ContextEntry;
-import com.lx.governance.agentplatform.model.AgentAccessContext;
-import com.lx.governance.agentplatform.model.AgentDefinition;
-import com.lx.governance.agentplatform.model.AgentSelectionDecision;
-import com.lx.governance.agentplatform.model.AgentSelectionMode;
-import com.lx.governance.agentplatform.model.AgentSelectionRequest;
-import com.lx.governance.agentplatform.runtime.AgentSelector;
+import com.lx.governance.agentplatform.model.*;
 import com.lx.governance.agentplatform.registry.AgentRegistry;
+import com.lx.governance.agentplatform.runtime.AgentSelector;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Component
 public class SubAgentCoordinator implements AgentSelector {
-
     public static final String CAPABILITY_DATA_COLLECTION = "patient-data-collection";
     public static final String CAPABILITY_WEIGHT_ANALYSIS = "weight-analysis";
     public static final String CAPABILITY_CARE_PLANNING = "care-planning";
     public static final String CAPABILITY_RISK_TRIAGE = "risk-triage";
 
     private final AgentRegistry agentRegistry;
-    private final Map<String, AgentSubAgent> subAgentsById;
+    private final Map<String, AgentSubAgent> subAgentsById = new LinkedHashMap<>();
 
     public SubAgentCoordinator(AgentRegistry agentRegistry, List<AgentSubAgent> subAgents) {
         this.agentRegistry = agentRegistry;
-        this.subAgentsById = new LinkedHashMap<>();
         if (subAgents != null) {
-            for (AgentSubAgent subAgent : subAgents) {
-                if (subAgent != null) {
-                    this.subAgentsById.put(subAgent.agentId(), subAgent);
-                }
-            }
+            for (AgentSubAgent sa : subAgents) if (sa != null) subAgentsById.put(sa.agentId(), sa);
         }
     }
 
     public AgentSubAgent select(String goal, AgentContext context) {
-        AgentSelectionDecision decision = select(buildSelectionRequest(goal, context));
-        return requiredSubAgent(decision.primaryAgentId());
+        return requiredSubAgent(select(buildSelectionRequest(goal, context)).primaryAgentId());
     }
 
     public AgentSelectionDecision selectDecision(String goal, AgentContext context) {
@@ -54,377 +37,179 @@ public class SubAgentCoordinator implements AgentSelector {
     }
 
     @Override
-    public AgentSelectionDecision select(AgentSelectionRequest request) {
-        TaskType taskType = resolveTaskType(request != null ? request.getTaskType() : null);
-        Set<String> riskSignals = request != null ? request.getRiskSignals() : Set.of();
-        Set<String> contextSlots = request != null ? request.getContextSlots() : Set.of();
-        Map<String, Object> rolloutConfig = request != null ? request.getRolloutConfig() : Map.of();
-        AgentAccessContext accessContext = request != null ? request.getAccessContext() : null;
-        Set<String> availableTools = request != null ? request.getAvailableTools() : Set.of();
-        String goal = request != null ? request.getGoal() : null;
+    public AgentSelectionDecision select(AgentSelectionRequest req) {
+        TaskType taskType = resolveTaskType(req != null ? req.getTaskType() : null);
+        Set<String> risks = req != null ? req.getRiskSignals() : Set.of();
+        Set<String> slots = req != null ? req.getContextSlots() : Set.of();
+        Map<String, Object> rollout = req != null ? req.getRolloutConfig() : Map.of();
+        AgentAccessContext access = req != null ? req.getAccessContext() : null;
+        Set<String> tools = req != null ? req.getAvailableTools() : Set.of();
+        String goal = req != null ? req.getGoal() : null;
 
-        if (shouldRunParallel(taskType, riskSignals, contextSlots, rolloutConfig)) {
-            List<String> selectedAgentIds = new ArrayList<>();
-            selectedAgentIds.add(resolveRegisteredAgentId(CAPABILITY_RISK_TRIAGE, taskType, accessContext, availableTools));
-            selectedAgentIds.add(resolveRegisteredAgentId(CAPABILITY_DATA_COLLECTION, taskType, accessContext, availableTools));
-            return AgentSelectionDecision.builder()
-                    .mode(AgentSelectionMode.PARALLEL)
-                    .selectedAgentIds(selectedAgentIds)
-                    .reasons(List.of(
-                            "taskType=" + taskType,
-                            "riskSignals=" + riskSignals,
-                            "rollout=parallel"))
-                    .build();
-        }
-
-        if (shouldTriage(goal, contextSlots, taskType, riskSignals)) {
-            return singleDecision(CAPABILITY_RISK_TRIAGE, taskType, accessContext, availableTools,
-                    "risk triage required");
-        }
-        if (shouldCollect(goal, contextSlots, taskType)) {
-            return singleDecision(CAPABILITY_DATA_COLLECTION, taskType, accessContext, availableTools,
-                    "context hydration required");
-        }
-        if (shouldAnalyze(goal, contextSlots, taskType)) {
-            return singleDecision(CAPABILITY_WEIGHT_ANALYSIS, taskType, accessContext, availableTools,
-                    "analysis slots missing");
-        }
-        return singleDecision(CAPABILITY_CARE_PLANNING, taskType, accessContext, availableTools,
-                "planning stage ready");
-    }
-
-    private AgentSelectionDecision singleDecision(
-            String capability,
-            TaskType taskType,
-            AgentAccessContext accessContext,
-            Set<String> availableTools,
-            String reason) {
-        return AgentSelectionDecision.builder()
-                .mode(AgentSelectionMode.SERIAL)
-                .selectedAgentIds(List.of(resolveRegisteredAgentId(capability, taskType, accessContext, availableTools)))
-                .reasons(List.of(
-                        "capability=" + capability,
-                        "taskType=" + taskType,
-                        reason))
-                .build();
-    }
-
-    private boolean shouldCollect(String goal, Set<String> contextSlots, TaskType taskType) {
-        if (contextSlots == null || contextSlots.isEmpty()) {
-            return true;
-        }
-
-        boolean hasProfile = hasAnySlot(contextSlots, "patient_profile", "profile_snapshot");
-        boolean hasWeightHistory = hasAnySlot(contextSlots, "weight_history");
-        boolean hasPreloadedMemory = hasAnySlot(contextSlots, "memory_snapshot", "chat_history", "recent_follow_up_signals");
-        boolean hasSessionSignals = hasAnySlot(contextSlots, "session_context", "trigger_decision", "patient_message");
-        boolean hasAnyAnalysis = contextSlots.contains("plateau_assessment")
-            || contextSlots.contains("adherence_analysis")
-            || contextSlots.contains("weight_trend_analysis");
-        boolean goalNeedsChat = containsAny(goal, "依从", "饮食", "运动", "聊天", "情绪");
-        boolean missingChat = !hasAnySlot(contextSlots, "chat_history", "memory_snapshot", "recent_follow_up_signals");
-
-        if (!hasProfile && !hasWeightHistory && !hasSessionSignals && !hasPreloadedMemory && !hasAnyAnalysis) {
-            if (taskType == TaskType.RISK_STRATIFICATION_AND_ESCALATION && hasSessionSignals) {
-                return false;
-            }
-            return true;
-        }
-        if (!hasWeightHistory && !hasPreloadedMemory && !hasAnyAnalysis) {
-            return true;
-        }
-        if ((taskType == TaskType.RISK_STRATIFICATION_AND_ESCALATION
-                || taskType == TaskType.NEXT_FOLLOW_UP_ACTION_RECOMMENDATION)
-                && (!hasProfile || (!hasPreloadedMemory && !hasSessionSignals))) {
-            return true;
-        }
-        return goalNeedsChat && missingChat && !hasAnyAnalysis;
-    }
-
-    private boolean shouldTriage(String goal, Set<String> contextSlots, TaskType taskType, Set<String> riskSignals) {
-        boolean riskTask = taskType == TaskType.RISK_STRATIFICATION_AND_ESCALATION;
-        boolean riskGoal = containsAny(goal,
-                "风险", "红旗", "急诊", "紧急", "恶化", "加重", "胸痛", "呼吸困难", "晕厥",
-                "便血", "呕血", "轻生", "自杀", "焦虑", "抑郁", "失眠", "停药", "漏服", "药物");
-        boolean hasSignals = hasAnySlot(contextSlots,
-                "patient_message", "chat_history", "session_context", "trigger_decision", "memory_snapshot");
-        boolean triageDone = hasAnySlot(contextSlots,
-                "red_flag_triage",
-                "follow_up_urgency_assessment",
-                "mental_health_risk_screen",
-                "medication_adherence_analysis");
-        if (!riskTask && !riskGoal && (riskSignals == null || riskSignals.isEmpty())) {
-            return false;
-        }
-        if (!hasSignals && !riskGoal && (riskSignals == null || riskSignals.isEmpty())) {
-            return false;
-        }
-        return !triageDone;
-    }
-
-    private boolean shouldAnalyze(String goal, Set<String> contextSlots, TaskType taskType) {
-        if (contextSlots == null || contextSlots.isEmpty()) {
-            return false;
-        }
-
-        boolean plateauGoal = containsAny(goal, "平台", "停滞", "不下降", "plateau");
-        boolean adherenceGoal = containsAny(goal, "依从", "饮食", "运动", "坚持");
-        boolean hasPlateau = contextSlots.contains("plateau_assessment");
-        boolean hasAdherence = contextSlots.contains("adherence_analysis");
-        boolean hasTrend = contextSlots.contains("weight_trend_analysis");
-        boolean hasWeightLikeSignals = hasAnySlot(contextSlots, "weight_history", "memory_snapshot", "recent_follow_up_signals");
-        boolean hasConversationSignals = hasAnySlot(contextSlots, "chat_history", "session_context", "patient_message");
-
-        if (plateauGoal && hasWeightLikeSignals && !hasPlateau) {
-            return true;
-        }
-        if (adherenceGoal && (hasConversationSignals || hasWeightLikeSignals) && !hasAdherence) {
-            return true;
-        }
-        if (taskType == TaskType.PATIENT_FOLLOW_UP_ANALYSIS) {
-            return hasWeightLikeSignals && (!hasTrend || !hasPlateau || !hasAdherence);
-        }
-        if (taskType == TaskType.RISK_STRATIFICATION_AND_ESCALATION) {
-            return hasConversationSignals && (hasWeightLikeSignals || hasAnySlot(contextSlots, "trigger_decision"))
-                    && (!hasAdherence || !hasTrend);
-        }
-        return !hasTrend && hasAnySlot(contextSlots, "weight_history", "recent_follow_up_signals");
-    }
-
-    private boolean shouldRunParallel(
-            TaskType taskType,
-            Set<String> riskSignals,
-            Set<String> contextSlots,
-            Map<String, Object> rolloutConfig) {
-        boolean rolloutParallel = rolloutConfig != null
-                && Boolean.parseBoolean(String.valueOf(rolloutConfig.getOrDefault("parallelRiskReview", "false")));
-        boolean missingEvidence = !hasAnySlot(contextSlots, "patient_profile", "weight_history");
-        return rolloutParallel
+        boolean parallel = rollout != null && Boolean.parseBoolean(String.valueOf(rollout.getOrDefault("parallelRiskReview", "false")))
                 && taskType == TaskType.RISK_STRATIFICATION_AND_ESCALATION
-                && riskSignals != null
-                && !riskSignals.isEmpty()
-                && missingEvidence;
+                && risks != null && !risks.isEmpty() && !hasAnySlot(slots, "patient_profile", "weight_history");
+        if (parallel) {
+            return AgentSelectionDecision.builder().mode(AgentSelectionMode.PARALLEL)
+                    .selectedAgentIds(List.of(
+                            resolveAgentId(CAPABILITY_RISK_TRIAGE, taskType, access, tools),
+                            resolveAgentId(CAPABILITY_DATA_COLLECTION, taskType, access, tools)))
+                    .reasons(List.of("taskType=" + taskType, "riskSignals=" + risks, "rollout=parallel")).build();
+        }
+        if (shouldTriage(goal, slots, taskType, risks)) {
+            return single(CAPABILITY_RISK_TRIAGE, taskType, access, tools, "risk triage required");
+        }
+        if (shouldCollect(goal, slots, taskType)) {
+            return single(CAPABILITY_DATA_COLLECTION, taskType, access, tools, "context hydration required");
+        }
+        if (shouldAnalyze(goal, slots, taskType)) {
+            return single(CAPABILITY_WEIGHT_ANALYSIS, taskType, access, tools, "analysis slots missing");
+        }
+        return single(CAPABILITY_CARE_PLANNING, taskType, access, tools, "planning stage ready");
     }
 
-    private AgentSelectionRequest buildSelectionRequest(String goal, AgentContext context) {
-        TaskType taskType = resolveTaskType(context);
-        AgentAccessContext accessContext = buildAccessContext(context);
-        Set<String> contextSlots = context != null && context.getSlots() != null
-                ? new LinkedHashSet<>(context.getSlots().keySet())
-                : Set.of();
-        Set<String> riskSignals = new LinkedHashSet<>();
-        if (containsAny(goal, "风险", "胸痛", "呼吸困难", "焦虑", "抑郁", "停药", "漏服")) {
-            riskSignals.add("goal-risk-signal");
-        }
-        String slotText = summarizeRiskRelevantText(context);
-        if (containsAny(slotText, "风险", "胸痛", "呼吸困难", "焦虑", "抑郁", "停药", "漏服", "轻生", "恶化")) {
-            riskSignals.add("context-risk-signal");
-        }
+    private AgentSelectionDecision single(String capability, TaskType taskType, AgentAccessContext access,
+                                          Set<String> tools, String reason) {
+        return AgentSelectionDecision.builder().mode(AgentSelectionMode.SERIAL)
+                .selectedAgentIds(List.of(resolveAgentId(capability, taskType, access, tools)))
+                .reasons(List.of("capability=" + capability, "taskType=" + taskType, reason)).build();
+    }
 
-        Map<String, Object> rolloutConfig = readRolloutConfig(context);
-        Set<String> availableTools = readAvailableTools(context, accessContext);
-        return AgentSelectionRequest.builder()
-                .goal(goal)
-                .taskType(taskType.name())
-                .accessContext(accessContext)
-                .contextSlots(contextSlots)
-                .riskSignals(riskSignals)
-                .rolloutConfig(rolloutConfig)
-                .availableTools(availableTools)
+    private boolean shouldCollect(String goal, Set<String> slots, TaskType taskType) {
+        if (slots == null || slots.isEmpty()) return true;
+        boolean hasProfile = hasAnySlot(slots, "patient_profile", "profile_snapshot");
+        boolean hasWeight = hasAnySlot(slots, "weight_history");
+        boolean hasMem = hasAnySlot(slots, "memory_snapshot", "chat_history", "recent_follow_up_signals");
+        boolean hasSession = hasAnySlot(slots, "session_context", "trigger_decision", "patient_message");
+        boolean hasAnalysis = hasAnySlot(slots, "plateau_assessment", "adherence_analysis", "weight_trend_analysis");
+        if (!hasProfile && !hasWeight && !hasSession && !hasMem && !hasAnalysis) return true;
+        if (!hasWeight && !hasMem && !hasAnalysis) return true;
+        if ((taskType == TaskType.RISK_STRATIFICATION_AND_ESCALATION || taskType == TaskType.NEXT_FOLLOW_UP_ACTION_RECOMMENDATION)
+                && (!hasProfile || (!hasMem && !hasSession))) return true;
+        return containsAny(goal, "依从", "饮食", "运动", "聊天", "情绪")
+                && !hasAnySlot(slots, "chat_history", "memory_snapshot", "recent_follow_up_signals") && !hasAnalysis;
+    }
+
+    private boolean shouldTriage(String goal, Set<String> slots, TaskType taskType, Set<String> risks) {
+        boolean riskTask = taskType == TaskType.RISK_STRATIFICATION_AND_ESCALATION;
+        boolean riskGoal = containsAny(goal, "风险", "红旗", "急诊", "紧急", "恶化", "加重", "胸痛", "呼吸困难",
+                "晕厥", "便血", "呕血", "轻生", "自杀", "焦虑", "抑郁", "失眠", "停药", "漏服", "药物");
+        boolean hasSignals = hasAnySlot(slots, "patient_message", "chat_history", "session_context", "trigger_decision", "memory_snapshot");
+        boolean triageDone = hasAnySlot(slots, "red_flag_triage", "follow_up_urgency_assessment",
+                "mental_health_risk_screen", "medication_adherence_analysis");
+        boolean hasRisks = risks != null && !risks.isEmpty();
+        return (riskTask || riskGoal || hasRisks) && (hasSignals || riskGoal || hasRisks) && !triageDone;
+    }
+
+    private boolean shouldAnalyze(String goal, Set<String> slots, TaskType taskType) {
+        if (slots == null || slots.isEmpty()) return false;
+        boolean hasPlateau = slots.contains("plateau_assessment"), hasAdherence = slots.contains("adherence_analysis"),
+                hasTrend = slots.contains("weight_trend_analysis");
+        boolean hasWeights = hasAnySlot(slots, "weight_history", "memory_snapshot", "recent_follow_up_signals");
+        boolean hasConv = hasAnySlot(slots, "chat_history", "session_context", "patient_message");
+        if (containsAny(goal, "平台", "停滞", "不下降", "plateau") && hasWeights && !hasPlateau) return true;
+        if (containsAny(goal, "依从", "饮食", "运动", "坚持") && (hasConv || hasWeights) && !hasAdherence) return true;
+        if (taskType == TaskType.PATIENT_FOLLOW_UP_ANALYSIS) return hasWeights && (!hasTrend || !hasPlateau || !hasAdherence);
+        if (taskType == TaskType.RISK_STRATIFICATION_AND_ESCALATION) {
+            return hasConv && (hasWeights || hasAnySlot(slots, "trigger_decision")) && (!hasAdherence || !hasTrend);
+        }
+        return !hasTrend && hasAnySlot(slots, "weight_history", "recent_follow_up_signals");
+    }
+
+    private AgentSelectionRequest buildSelectionRequest(String goal, AgentContext ctx) {
+        Map<String, Object> sc = slotMap(ctx, "session_context"), req = slotMap(ctx, "patient_task_request");
+        String taskTypeStr = req != null && req.get("taskType") != null ? String.valueOf(req.get("taskType")) : TaskType.NONE.name();
+        TaskType taskType = resolveTaskType(taskTypeStr);
+        AgentAccessContext access = AgentAccessContext.builder()
+                .groupId(firstText(sc != null ? sc.get("groupId") : null, req != null ? req.get("groupId") : null))
+                .userId(firstText(ctx != null ? ctx.getCustomerId() : null, sc != null ? sc.get("customerId") : null,
+                        req != null ? req.get("customerId") : null))
+                .tenantId(firstText(sc != null ? sc.get("tenantId") : null, req != null ? req.get("tenantId") : null))
                 .build();
+        Set<String> slots = ctx != null && ctx.getSlots() != null ? new LinkedHashSet<>(ctx.getSlots().keySet()) : Set.of();
+        Set<String> risks = new LinkedHashSet<>();
+        if (containsAny(goal, "风险", "胸痛", "呼吸困难", "焦虑", "抑郁", "停药", "漏服")) risks.add("goal-risk-signal");
+        String slotText = riskText(ctx);
+        if (containsAny(slotText, "风险", "胸痛", "呼吸困难", "焦虑", "抑郁", "停药", "漏服", "轻生", "恶化")) risks.add("context-risk-signal");
+        Map<String, Object> rollout = new LinkedHashMap<>();
+        putRollout(rollout, sc);
+        putRollout(rollout, req);
+        return AgentSelectionRequest.builder().goal(goal).taskType(taskType.name()).accessContext(access)
+                .contextSlots(slots).riskSignals(risks).rolloutConfig(rollout)
+                .availableTools(readAvailableTools(ctx, access)).build();
     }
 
-    private String summarizeRiskRelevantText(AgentContext context) {
-        if (context == null || context.getSlots() == null || context.getSlots().isEmpty()) {
-            return "";
+    private String riskText(AgentContext ctx) {
+        if (ctx == null || ctx.getSlots() == null || ctx.getSlots().isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String key : List.of("patient_message", "chat_history", "trigger_decision")) {
+            ContextEntry e = ctx.getSlots().get(key);
+            if (e != null && e.getValue() != null) sb.append(e.getValue()).append(' ');
         }
-        StringBuilder builder = new StringBuilder();
-        appendSlotValue(builder, context.getSlots().get("patient_message"));
-        appendSlotValue(builder, context.getSlots().get("chat_history"));
-        appendSlotValue(builder, context.getSlots().get("trigger_decision"));
-        return builder.toString();
+        return sb.toString();
     }
 
-    private void appendSlotValue(StringBuilder builder, ContextEntry entry) {
-        if (builder == null || entry == null || entry.getValue() == null) {
-            return;
-        }
-        builder.append(String.valueOf(entry.getValue())).append(' ');
-    }
-
-    private TaskType resolveTaskType(AgentContext context) {
-        return resolveTaskType(taskTypeValue(context));
-    }
-
-    private TaskType resolveTaskType(String taskType) {
-        if (taskType == null || taskType.isBlank()) {
-            return TaskType.NONE;
-        }
-        try {
-            return TaskType.valueOf(taskType);
-        } catch (IllegalArgumentException ignore) {
-            return TaskType.NONE;
+    private void putRollout(Map<String, Object> out, Map<String, Object> src) {
+        if (src != null && src.get("selectorRollout") instanceof Map<?, ?> m) {
+            m.forEach((k, v) -> out.put(String.valueOf(k), v));
         }
     }
 
-    private String taskTypeValue(AgentContext context) {
-        Map<String, Object> requestMap = slotValueAsMap(context, "patient_task_request");
-        return requestMap != null && requestMap.get("taskType") != null
-                ? String.valueOf(requestMap.get("taskType"))
-                : TaskType.NONE.name();
+    private Set<String> readAvailableTools(AgentContext ctx, AgentAccessContext access) {
+        ContextEntry entry = ctx != null && ctx.getSlots() != null ? ctx.getSlots().get("available_tools") : null;
+        if (entry != null && entry.getValue() instanceof Collection<?> col) {
+            Set<String> tools = col.stream().filter(Objects::nonNull).map(String::valueOf)
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+            if (!tools.isEmpty()) return tools;
+        }
+        return agentRegistry.listVisible(access).stream().map(AgentDefinition::getAllowedTools)
+                .filter(Objects::nonNull).flatMap(Collection::stream).collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
-    private boolean containsAny(String goal, String... keywords) {
-        if (goal == null || goal.isBlank()) {
-            return false;
-        }
-        for (String keyword : keywords) {
-            if (goal.contains(keyword)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private boolean hasAnySlot(Set<String> slotNames, String... candidates) {
-        if (slotNames == null || slotNames.isEmpty() || candidates == null) {
-            return false;
-        }
-        for (String candidate : candidates) {
-            if (slotNames.contains(candidate)) {
-                return true;
-            }
-        }
-        return false;
+    private String resolveAgentId(String capability, TaskType taskType, AgentAccessContext access, Set<String> availableTools) {
+        return agentRegistry.listVisible(access).stream()
+                .filter(d -> d != null && d.getCapabilities() != null && d.getCapabilities().contains(capability))
+                .filter(d -> d.getSupportedTaskTypes() == null || d.getSupportedTaskTypes().isEmpty()
+                        || taskType == null || taskType == TaskType.NONE || d.getSupportedTaskTypes().contains(taskType.name()))
+                .filter(d -> d.getAllowedTools() == null || d.getAllowedTools().isEmpty()
+                        || availableTools == null || availableTools.isEmpty() || d.getAllowedTools().stream().allMatch(availableTools::contains))
+                .filter(d -> d.getStatus() == AgentStatus.ENABLED)
+                .findFirst().map(AgentDefinition::getAgentId)
+                .orElseThrow(() -> new IllegalStateException("No registered agent found for capability=" + capability + ", taskType=" + taskType));
     }
 
     List<String> registeredSubAgentNames() {
-        return subAgentsById.values().stream()
-                .filter(Objects::nonNull)
-                .map(AgentSubAgent::name)
-                .toList();
-    }
-
-    private String resolveRegisteredAgentId(
-            String capability,
-            TaskType taskType,
-            AgentAccessContext accessContext,
-            Set<String> availableTools) {
-        return agentRegistry.listVisible(accessContext).stream()
-                .filter(definition -> supportsCapability(definition, capability))
-                .filter(definition -> supportsTaskType(definition, taskType))
-                .filter(definition -> supportsAvailableTools(definition, availableTools))
-                .filter(definition -> definition.getStatus() == com.lx.governance.agentplatform.model.AgentStatus.ENABLED)
-                .findFirst()
-                .map(AgentDefinition::getAgentId)
-                .orElseThrow(() -> new IllegalStateException(
-                        "No registered agent found for capability=" + capability + ", taskType=" + taskType));
-    }
-
-    private boolean supportsCapability(AgentDefinition definition, String capability) {
-        return definition != null
-                && definition.getCapabilities() != null
-                && definition.getCapabilities().contains(capability);
-    }
-
-    private boolean supportsTaskType(AgentDefinition definition, TaskType taskType) {
-        if (definition == null || definition.getSupportedTaskTypes() == null || definition.getSupportedTaskTypes().isEmpty()) {
-            return true;
-        }
-        return taskType == null || taskType == TaskType.NONE || definition.getSupportedTaskTypes().contains(taskType.name());
-    }
-
-    private boolean supportsAvailableTools(AgentDefinition definition, Set<String> availableTools) {
-        if (definition == null || definition.getAllowedTools() == null || definition.getAllowedTools().isEmpty()) {
-            return true;
-        }
-        if (availableTools == null || availableTools.isEmpty()) {
-            return true;
-        }
-        return definition.getAllowedTools().stream().allMatch(availableTools::contains);
-    }
-
-    private Map<String, Object> readRolloutConfig(AgentContext context) {
-        Map<String, Object> sessionContext = slotValueAsMap(context, "session_context");
-        Map<String, Object> patientTaskRequest = slotValueAsMap(context, "patient_task_request");
-        Map<String, Object> rollout = new LinkedHashMap<>();
-        Object sessionRollout = sessionContext != null ? sessionContext.get("selectorRollout") : null;
-        if (sessionRollout instanceof Map<?, ?> map) {
-            map.forEach((key, value) -> rollout.put(String.valueOf(key), value));
-        }
-        Object requestRollout = patientTaskRequest != null ? patientTaskRequest.get("selectorRollout") : null;
-        if (requestRollout instanceof Map<?, ?> map) {
-            map.forEach((key, value) -> rollout.put(String.valueOf(key), value));
-        }
-        return rollout;
-    }
-
-    private Set<String> readAvailableTools(AgentContext context, AgentAccessContext accessContext) {
-        ContextEntry entry = context != null && context.getSlots() != null ? context.getSlots().get("available_tools") : null;
-        if (entry != null && entry.getValue() instanceof Collection<?> collection) {
-            Set<String> tools = new LinkedHashSet<>();
-            for (Object item : collection) {
-                if (item != null) {
-                    tools.add(String.valueOf(item));
-                }
-            }
-            if (!tools.isEmpty()) {
-                return tools;
-            }
-        }
-        return agentRegistry.listVisible(accessContext).stream()
-                .map(AgentDefinition::getAllowedTools)
-                .filter(Objects::nonNull)
-                .flatMap(Collection::stream)
-                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
-    }
-
-    private AgentAccessContext buildAccessContext(AgentContext context) {
-        Map<String, Object> sessionContext = slotValueAsMap(context, "session_context");
-        Map<String, Object> patientTaskRequest = slotValueAsMap(context, "patient_task_request");
-        return AgentAccessContext.builder()
-                .groupId(stringValue(
-                        sessionContext != null ? sessionContext.get("groupId") : null,
-                        patientTaskRequest != null ? patientTaskRequest.get("groupId") : null))
-                .userId(stringValue(
-                        context != null ? context.getCustomerId() : null,
-                        sessionContext != null ? sessionContext.get("customerId") : null,
-                        patientTaskRequest != null ? patientTaskRequest.get("customerId") : null))
-                .tenantId(stringValue(
-                        sessionContext != null ? sessionContext.get("tenantId") : null,
-                        patientTaskRequest != null ? patientTaskRequest.get("tenantId") : null))
-                .build();
-    }
-
-    @SuppressWarnings("unchecked")
-    private Map<String, Object> slotValueAsMap(AgentContext context, String slotName) {
-        if (context == null || context.getSlots() == null) {
-            return null;
-        }
-        ContextEntry entry = context.getSlots().get(slotName);
-        if (entry == null || !(entry.getValue() instanceof Map<?, ?> value)) {
-            return null;
-        }
-        return (Map<String, Object>) value;
-    }
-
-    private String stringValue(Object... candidates) {
-        if (candidates == null) {
-            return null;
-        }
-        for (Object candidate : candidates) {
-            if (candidate instanceof String text && !text.isBlank()) {
-                return text;
-            }
-        }
-        return null;
+        return subAgentsById.values().stream().filter(Objects::nonNull).map(AgentSubAgent::name).toList();
     }
 
     public AgentSubAgent requiredSubAgent(String agentId) {
-        AgentSubAgent subAgent = subAgentsById.get(agentId);
-        if (subAgent == null) {
-            throw new IllegalStateException("SubAgent bean not registered for agentId: " + agentId);
-        }
-        return subAgent;
+        AgentSubAgent sa = subAgentsById.get(agentId);
+        if (sa == null) throw new IllegalStateException("SubAgent bean not registered for agentId: " + agentId);
+        return sa;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> slotMap(AgentContext ctx, String key) {
+        ContextEntry e = ctx != null && ctx.getSlots() != null ? ctx.getSlots().get(key) : null;
+        return e != null && e.getValue() instanceof Map<?, ?> m ? (Map<String, Object>) m : null;
+    }
+
+    private TaskType resolveTaskType(String value) {
+        if (value == null || value.isBlank()) return TaskType.NONE;
+        try { return TaskType.valueOf(value); } catch (IllegalArgumentException ignore) { return TaskType.NONE; }
+    }
+
+    private static boolean containsAny(String text, String... keys) {
+        return text != null && !text.isBlank() && Arrays.stream(keys).anyMatch(text::contains);
+    }
+
+    private static boolean hasAnySlot(Set<String> slots, String... candidates) {
+        return slots != null && !slots.isEmpty() && candidates != null && Arrays.stream(candidates).anyMatch(slots::contains);
+    }
+
+    private static String firstText(Object... candidates) {
+        if (candidates == null) return null;
+        for (Object c : candidates) if (c instanceof String s && !s.isBlank()) return s;
+        return null;
     }
 }

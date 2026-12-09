@@ -11,22 +11,16 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * 体重记录实体
- */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("weight_record")
 public class WeightRecord {
-
     @TableId(type = IdType.AUTO)
     private Long id;
-
     private String customerId;
-    private Double weight;
-    private Double bmi;
+    private Double weight, bmi;
     private LocalDate recordDate;
     private LocalDateTime createdAt;
 }

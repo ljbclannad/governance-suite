@@ -1,14 +1,9 @@
 package com.lx.governance.aichat.dto;
-
 import java.util.Map;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
-/**
- * 面向患者展示的轻量证据卡片。
- */
 @Data
 @Builder
 @NoArgsConstructor

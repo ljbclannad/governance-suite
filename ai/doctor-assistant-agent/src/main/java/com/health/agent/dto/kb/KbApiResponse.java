@@ -4,10 +4,7 @@ import lombok.Data;
 
 @Data
 public class KbApiResponse<T> {
-
     private boolean success;
-    private String code;
-    private String message;
-    private String traceId;
+    private String code, message, traceId;
     private T data;
 }

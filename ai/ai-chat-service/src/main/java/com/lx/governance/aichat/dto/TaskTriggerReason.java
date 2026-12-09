@@ -1,8 +1,4 @@
 package com.lx.governance.aichat.dto;
-
-/**
- * TaskTriggerRouter 的规则命中原因。
- */
 public enum TaskTriggerReason {
     PROFILE_COMPLETION_FOLLOW_UP,
     CASUAL_CHAT_SIGNAL,

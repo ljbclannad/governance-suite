@@ -11,40 +11,20 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/**
- * 随访任务实体
- */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("follow_up_task")
 public class FollowUpTask {
-
     @TableId(type = IdType.AUTO)
     private Long id;
-
-    private String taskId;
-
-    private String customerId;
-
-    private String taskDescription;
-
+    private String taskId, customerId, taskDescription, createdBy, notes;
     private LocalDate dueDate;
-
     private TaskStatusEnum status;
-
-    private String createdBy;
-
-    private LocalDateTime createdAt;
-
-    private LocalDateTime completedAt;
-
-    private String notes;
+    private LocalDateTime createdAt, completedAt;
 
     public enum TaskStatusEnum {
-        PENDING,
-        COMPLETED,
-        CANCELLED
+        PENDING, COMPLETED, CANCELLED
     }
 }

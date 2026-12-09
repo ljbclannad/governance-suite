@@ -1,35 +1,29 @@
 package com.health.agent.service.agent;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 import com.health.agent.learning.model.AgentOutcomeAttribution;
 import com.health.agent.learning.model.AgentRunOutcome;
 import com.health.agent.learning.model.AgentRunStrategySnapshot;
 import com.health.agent.learning.service.AgentOutcomeAttributionService;
 import com.health.agent.learning.service.AgentOutcomeRecorder;
 import com.health.agent.learning.service.AgentRunStrategySnapshotRecorder;
-import org.springframework.stereotype.Service;
-
 import com.lx.governance.agentplatform.model.RunReplayView;
 import com.lx.governance.agentplatform.runtime.RunReplayService;
+import org.springframework.stereotype.Service;
 
-/**
- * doctor 场景的 run 回放查询入口。
- */
+import java.util.Map;
+
+import static com.health.agent.service.agent.PlatformMappingSupport.linkedMap;
+
 @Service
 public class DoctorRunReplayService {
-
     private final RunReplayService runReplayService;
     private final AgentRunStrategySnapshotRecorder strategySnapshotRecorder;
     private final AgentOutcomeRecorder outcomeRecorder;
     private final AgentOutcomeAttributionService attributionService;
 
     public DoctorRunReplayService(
-            RunReplayService runReplayService,
-            AgentRunStrategySnapshotRecorder strategySnapshotRecorder,
-            AgentOutcomeRecorder outcomeRecorder,
-            AgentOutcomeAttributionService attributionService) {
+            RunReplayService runReplayService, AgentRunStrategySnapshotRecorder strategySnapshotRecorder,
+            AgentOutcomeRecorder outcomeRecorder, AgentOutcomeAttributionService attributionService) {
         this.runReplayService = runReplayService;
         this.strategySnapshotRecorder = strategySnapshotRecorder;
         this.outcomeRecorder = outcomeRecorder;
@@ -37,72 +31,40 @@ public class DoctorRunReplayService {
     }
 
     public RunReplayView getReplayByRunId(String runId) {
-        RunReplayView replayView = runReplayService.replayByRunId(runId)
+        RunReplayView view = runReplayService.replayByRunId(runId)
                 .orElseThrow(() -> new IllegalArgumentException("未找到对应 run: " + runId));
-        return replayView.toBuilder()
+        return view.toBuilder()
                 .strategySnapshot(strategySnapshotRecorder.findByRunId(runId).map(this::snapshotToMap).orElse(null))
                 .outcome(outcomeRecorder.findByRunId(runId).map(this::outcomeToMap).orElse(null))
                 .attribution(attributionService.findByRunId(runId).map(this::attributionToMap).orElse(null))
                 .build();
     }
 
-    private Map<String, Object> snapshotToMap(AgentRunStrategySnapshot snapshot) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("runId", snapshot.getRunId());
-        payload.put("sessionId", snapshot.getSessionId());
-        payload.put("scene", snapshot.getScene());
-        payload.put("taskType", snapshot.getTaskType());
-        payload.put("promptVersion", snapshot.getPromptVersion());
-        payload.put("selectorVersion", snapshot.getSelectorVersion());
-        payload.put("selectedAgentIds", snapshot.getSelectedAgentIds());
-        payload.put("selectionMode", snapshot.getSelectionMode());
-        payload.put("toolCatalogVersion", snapshot.getToolCatalogVersion());
-        payload.put("toolSequence", snapshot.getToolSequence());
-        payload.put("memoryProfile", snapshot.getMemoryProfile());
-        payload.put("memoryRetrievalCount", snapshot.getMemoryRetrievalCount());
-        payload.put("memoryRerankApplied", snapshot.getMemoryRerankApplied());
-        payload.put("degradationLevel", snapshot.getDegradationLevel());
-        payload.put("parallelEnabled", snapshot.getParallelEnabled());
-        payload.put("fallbackAllowed", snapshot.getFallbackAllowed());
-        payload.put("timeoutMillis", snapshot.getTimeoutMillis());
-        payload.put("patientVisibleOnly", snapshot.getPatientVisibleOnly());
-        return payload;
+    private Map<String, Object> snapshotToMap(AgentRunStrategySnapshot s) {
+        return linkedMap("runId", s.getRunId(), "sessionId", s.getSessionId(), "scene", s.getScene(),
+                "taskType", s.getTaskType(), "promptVersion", s.getPromptVersion(), "selectorVersion", s.getSelectorVersion(),
+                "selectedAgentIds", s.getSelectedAgentIds(), "selectionMode", s.getSelectionMode(),
+                "toolCatalogVersion", s.getToolCatalogVersion(), "toolSequence", s.getToolSequence(),
+                "memoryProfile", s.getMemoryProfile(), "memoryRetrievalCount", s.getMemoryRetrievalCount(),
+                "memoryRerankApplied", s.getMemoryRerankApplied(), "degradationLevel", s.getDegradationLevel(),
+                "parallelEnabled", s.getParallelEnabled(), "fallbackAllowed", s.getFallbackAllowed(),
+                "timeoutMillis", s.getTimeoutMillis(), "patientVisibleOnly", s.getPatientVisibleOnly());
     }
 
-    private Map<String, Object> outcomeToMap(AgentRunOutcome outcome) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("runId", outcome.getRunId());
-        payload.put("sessionId", outcome.getSessionId());
-        payload.put("scene", outcome.getScene());
-        payload.put("taskType", outcome.getTaskType());
-        payload.put("customerId", outcome.getCustomerId());
-        payload.put("doctorId", outcome.getDoctorId());
-        payload.put("finalStatus", outcome.getFinalStatus());
-        payload.put("outcomeLabel", outcome.getOutcomeLabel() != null ? outcome.getOutcomeLabel().name() : null);
-        payload.put("fallbackUsed", outcome.getFallbackUsed());
-        payload.put("manualReviewRequired", outcome.getManualReviewRequired());
-        payload.put("manualOverride", outcome.getManualOverride());
-        payload.put("doctorAccepted", outcome.getDoctorAccepted());
-        payload.put("doctorRejected", outcome.getDoctorRejected());
-        payload.put("evidenceSufficient", outcome.getEvidenceSufficient());
-        payload.put("toolErrorCount", outcome.getToolErrorCount());
-        payload.put("retryCount", outcome.getRetryCount());
-        payload.put("durationMs", outcome.getDurationMs());
-        payload.put("errorCode", outcome.getErrorCode());
-        payload.put("errorMessage", outcome.getErrorMessage());
-        return payload;
+    private Map<String, Object> outcomeToMap(AgentRunOutcome o) {
+        return linkedMap("runId", o.getRunId(), "sessionId", o.getSessionId(), "scene", o.getScene(),
+                "taskType", o.getTaskType(), "customerId", o.getCustomerId(), "doctorId", o.getDoctorId(),
+                "finalStatus", o.getFinalStatus(), "outcomeLabel", o.getOutcomeLabel() != null ? o.getOutcomeLabel().name() : null,
+                "fallbackUsed", o.getFallbackUsed(), "manualReviewRequired", o.getManualReviewRequired(),
+                "manualOverride", o.getManualOverride(), "doctorAccepted", o.getDoctorAccepted(),
+                "doctorRejected", o.getDoctorRejected(), "evidenceSufficient", o.getEvidenceSufficient(),
+                "toolErrorCount", o.getToolErrorCount(), "retryCount", o.getRetryCount(),
+                "durationMs", o.getDurationMs(), "errorCode", o.getErrorCode(), "errorMessage", o.getErrorMessage());
     }
 
-    private Map<String, Object> attributionToMap(AgentOutcomeAttribution attribution) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("runId", attribution.getRunId());
-        payload.put("sessionId", attribution.getSessionId());
-        payload.put("scene", attribution.getScene());
-        payload.put("taskType", attribution.getTaskType());
-        payload.put("primaryCause", attribution.getPrimaryCause() != null ? attribution.getPrimaryCause().name() : null);
-        payload.put("secondaryCauses", attribution.getSecondaryCauses());
-        payload.put("confidence", attribution.getConfidence());
-        payload.put("evidenceSummary", attribution.getEvidenceSummary());
-        return payload;
+    private Map<String, Object> attributionToMap(AgentOutcomeAttribution a) {
+        return linkedMap("runId", a.getRunId(), "sessionId", a.getSessionId(), "scene", a.getScene(),
+                "taskType", a.getTaskType(), "primaryCause", a.getPrimaryCause() != null ? a.getPrimaryCause().name() : null,
+                "secondaryCauses", a.getSecondaryCauses(), "confidence", a.getConfidence(), "evidenceSummary", a.getEvidenceSummary());
     }
 }

@@ -10,24 +10,14 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
-/**
- * 处方记录实体
- */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("prescription_record")
 public class PrescriptionRecord {
-
     @TableId(type = IdType.AUTO)
     private Long id;
-
-    private String customerId;
-    private String doctorId;
-    private String medication;
-    private String dosage;
-    private String duration;
-    private String notes;
+    private String customerId, doctorId, medication, dosage, duration, notes;
     private LocalDateTime createdAt;
 }

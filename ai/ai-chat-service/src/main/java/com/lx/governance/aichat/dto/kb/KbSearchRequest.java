@@ -1,9 +1,6 @@
 package com.lx.governance.aichat.dto.kb;
-
 import java.util.List;
-
 import lombok.Data;
-
 @Data
 public class KbSearchRequest {
     private String query;

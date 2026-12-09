@@ -5,13 +5,7 @@ import org.springframework.stereotype.Component;
 import com.lx.governance.aichat.config.ContextBudgetProperties;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
-/**
- * 统一的 Prompt budget 策略。
- * 负责把静态配置和复杂度策略收敛成可执行的 section 级预算。
- */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class PromptBudgetPolicy {
@@ -27,43 +21,29 @@ public class PromptBudgetPolicy {
     }
 
     public BudgetAllocation resolve(String complexity, int userTokens) {
-        DynamicBudgetStrategy.BaseBudgetConfig baseBudget = new DynamicBudgetStrategy.BaseBudgetConfig();
-        baseBudget.setCoreProfileBudget(properties.getCoreProfileBudget());
-        baseBudget.setRelevantMemoriesBudget(properties.getRelevantMemoriesBudget());
-        baseBudget.setConversationHistoryBudget(properties.getConversationHistoryBudget());
-        baseBudget.setExtendedProfileBudget(properties.getExtendedProfileBudget());
+        var base = new DynamicBudgetStrategy.BaseBudgetConfig();
+        base.setCoreProfileBudget(properties.getCoreProfileBudget());
+        base.setRelevantMemoriesBudget(properties.getRelevantMemoriesBudget());
+        base.setConversationHistoryBudget(properties.getConversationHistoryBudget());
+        base.setExtendedProfileBudget(properties.getExtendedProfileBudget());
 
-        BudgetAllocation allocation = dynamicBudgetStrategy.calculateBudget(complexity, baseBudget);
-        allocation.setTotalBudget(properties.getTotalBudget());
-        allocation.setUserMessageReserve(Math.max(properties.getUserMessageReserve(), userTokens));
-        allocation.setSystemPromptBudget(Math.max(0, properties.getTotalBudget() - allocation.getUserMessageReserve()));
-        allocation.setToolResultBudget(0);
-        allocation.setProfileBudget(allocation.getCoreProfileBudget() + allocation.getExtendedProfileBudget());
+        BudgetAllocation alloc = dynamicBudgetStrategy.calculateBudget(complexity, base);
+        alloc.setTotalBudget(properties.getTotalBudget());
+        alloc.setUserMessageReserve(Math.max(properties.getUserMessageReserve(), userTokens));
+        alloc.setSystemPromptBudget(Math.max(0, properties.getTotalBudget() - alloc.getUserMessageReserve()));
+        alloc.setToolResultBudget(0);
+        alloc.setProfileBudget(alloc.getCoreProfileBudget() + alloc.getExtendedProfileBudget());
 
-        int contextEnvelopeBudget = Math.max(0, allocation.getSessionContextBudget());
-        int sessionContextBudget = clampSplit(contextEnvelopeBudget, SESSION_CONTEXT_RATIO);
-        allocation.setSessionContextBudget(sessionContextBudget);
-        allocation.setConversationHistoryBudget(Math.max(0, contextEnvelopeBudget - sessionContextBudget));
+        int contextEnv = Math.max(0, alloc.getSessionContextBudget());
+        int sessionCtx = clampSplit(contextEnv, SESSION_CONTEXT_RATIO);
+        alloc.setSessionContextBudget(sessionCtx);
+        alloc.setConversationHistoryBudget(Math.max(0, contextEnv - sessionCtx));
 
-        int memoryEnvelopeBudget = Math.max(0, allocation.getMemoryBudget());
-        int shortTermMemoryBudget = clampSplit(memoryEnvelopeBudget, SHORT_TERM_MEMORY_RATIO);
-        allocation.setShortTermMemoryBudget(shortTermMemoryBudget);
-        allocation.setLongTermMemoryBudget(Math.max(0, memoryEnvelopeBudget - shortTermMemoryBudget));
-
-        log.info(
-                "Prompt budget policy resolved - complexity: {}, systemPromptBudget: {}, userMessageReserve: {}, coreProfile: {}, sessionContext: {}, conversationHistory: {}, shortTermMemory: {}, longTermMemory: {}, extendedProfile: {}, toolResult: {}",
-                complexity,
-                allocation.getSystemPromptBudget(),
-                allocation.getUserMessageReserve(),
-                allocation.getCoreProfileBudget(),
-                allocation.getSessionContextBudget(),
-                allocation.getConversationHistoryBudget(),
-                allocation.getShortTermMemoryBudget(),
-                allocation.getLongTermMemoryBudget(),
-                allocation.getExtendedProfileBudget(),
-                allocation.getToolResultBudget());
-
-        return allocation;
+        int memEnv = Math.max(0, alloc.getMemoryBudget());
+        int shortMem = clampSplit(memEnv, SHORT_TERM_MEMORY_RATIO);
+        alloc.setShortTermMemoryBudget(shortMem);
+        alloc.setLongTermMemoryBudget(Math.max(0, memEnv - shortMem));
+        return alloc;
     }
 
     private int clampSplit(int totalBudget, double ratio) {
@@ -71,9 +51,6 @@ public class PromptBudgetPolicy {
             return 0;
         }
         int split = (int) Math.round(totalBudget * ratio);
-        if (split <= 0) {
-            return Math.min(1, totalBudget);
-        }
-        return Math.min(split, totalBudget);
+        return split <= 0 ? Math.min(1, totalBudget) : Math.min(split, totalBudget);
     }
 }
